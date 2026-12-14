@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <title>Mevazin privacy</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8; --line:#334155; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif; line-height:1.6; }
+    main { max-width:720px; margin:0 auto; padding:24px 16px 48px; }
+    header { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+    header a { color:var(--text); font-weight:700; font-size:1.25rem; text-decoration:none; }
+    h1 { font-size:1.6rem; margin:16px 0 4px; }
+    .date { color:var(--muted); margin:0 0 20px; font-size:.9rem; }
+    section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin:12px 0; }
+    h2 { font-size:1.05rem; margin:0 0 6px; }
+    p, li { color:#e2e8f0; margin:6px 0; }
+    ul { padding-left:20px; margin:6px 0; }
+    a { color:var(--accent); }
+    footer { color:var(--muted); font-size:.85rem; margin-top:24px; text-align:center; }
+  </style>
+</head>
+<body>
+<main>
+  <header><a href="./">Mevazin</a></header>
+  <h1>Privacy</h1>
+  <p class="date">Last updated: 14 December 2026</p>
+  <p>Mevazin makes simple tools for daily life: tasks, prayer times, a workout timer, a ledger and learning paths. This page explains what the app at app.mevazin.com keeps about you, where, and why. Mevazin is responsible for your data, and we keep as little as we can.</p>
+
+  <section>
+    <h2>If you don't sign in</h2>
+    <p>Everything you enter stays in your own browser on your own device. We don't receive it. If you clear your browser data, it is gone.</p>
+  </section>
+
+  <section>
+    <h2>If you sign in with Google</h2>
+    <ul>
+      <li><strong>From Google</strong> we receive your email address and your basic Google profile (name and picture), only so we know which account is yours. We never see your Google password.</li>
+      <li><strong>What you enter in the app</strong> is saved to your account so it is the same on all your devices: tasks, prayer records, ledger entries, archive and learning progress. It is stored with Supabase, our database provider, on servers in London, UK.</li>
+      <li>Only you can read or change your data. The database is set so each account can reach only its own records.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Prayer times and your location</h2>
+    <p>To show prayer times, the app asks for your location. If you allow it, your coordinates are sent to AlAdhan (api.aladhan.com), a free prayer-times service, to work out the times. The app remembers your location with your settings so it doesn't have to ask every day. You can say no and still use everything else.</p>
+  </section>
+
+  <section>
+    <h2>Notifications</h2>
+    <p>If you turn on athan reminders, they are shown by your own device. We don't send them from a server.</p>
+  </section>
+
+  <section>
+    <h2>What we don't do</h2>
+    <ul>
+      <li>No adverts.</li>
+      <li>No tracking or analytics tools.</li>
+      <li>We don't sell or share your data with anyone, apart from the providers named below that make the app work.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Who else is involved</h2>
+    <ul>
+      <li><strong>Google</strong> handles sign-in.</li>
+      <li><strong>Supabase</strong> stores signed-in data.</li>
+      <li><strong>AlAdhan</strong> gives prayer times from your location.</li>
+      <li><strong>GitHub</strong> hosts the app's pages and, like any website host, may keep short technical logs such as IP addresses.</li>
+    </ul>
+    <p>Each has its own privacy policy.</p>
+  </section>
+
+  <section>
+    <h2>Keeping and deleting your data</h2>
+    <p>We keep your data while you have an account. Signing out removes it from that device; your account copy stays so you can sign in again. To delete your account and everything in it, email us and we will do it within 30 days.</p>
+  </section>
+
+  <section>
+    <h2>Your rights</h2>
+    <p>You can ask to see, correct, download or delete your data at any time.</p>
+  </section>
+
+  <section>
+    <h2>Contact</h2>
+    <p><a href="mailto:contact@mevazin.com">contact@mevazin.com</a></p>
+  </section>
+
+  <footer>Mevazin · <a href="./">Back to the app</a></footer>
+</main>
+</body>
+</html>
