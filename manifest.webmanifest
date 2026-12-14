@@ -1,6 +1,6 @@
 {
-  "name": "Mevazin",
-  "short_name": "Mevazin",
+  "name": "mevazin",
+  "short_name": "mevazin",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

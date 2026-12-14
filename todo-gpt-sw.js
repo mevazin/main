@@ -1,6 +1,6 @@
 // Service worker for todo-gpt.html only (registered with scope "./todo-gpt.html").
 // It keeps its own cache and never touches other caches; the page's tasks live in localStorage, not here.
-// Note: Mevazin's sw.js deletes every cache but its own when it updates, so the page asks this worker to
+// Note: mevazin's sw.js deletes every cache but its own when it updates, so the page asks this worker to
 // re-cache on each online visit ("recache" message) and fetches refresh the copy as well.
 const CACHE = "todo-gpt-v1";
 const FILES = ["todo-gpt.html", "todo-gpt.webmanifest", "todo-gpt-icon.png"];

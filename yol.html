@@ -626,7 +626,7 @@ const UI = {
 });
 
 /* ---------- state & storage ---------- */
-// Inside Mevazin the Prayers tab owns salah tracking, so the prayer marks stay hidden here.
+// Inside mevazin the Prayers tab owns salah tracking, so the prayer marks stay hidden here.
 const EMBED = new URLSearchParams(location.search).has("embed");
 const PFX="kurb-yolu:", LSK=PFX+"v1", MK=PFX+"marks", BK=PFX+"backup";
 const pad=n=>String(n).padStart(2,"0");
@@ -782,7 +782,7 @@ const star = (filled) => `<svg viewBox="0 0 36 36" aria-hidden="true"><rect x="8
 const fmtDate = k => { const [y,m,d]=k.split("-").map(Number); return new Intl.DateTimeFormat(lang()==="tr"?"tr-TR":"en-GB",{day:"numeric",month:"short"}).format(new Date(y,m-1,d)); };
 const actText = l => (S.profile.lighter && l.pl) ? T(l.pl) : T(l.p);
 const practiceText = x => x.id ? (LBY[x.id]?T(LBY[x.id].p):"") : x.text;
-// Inside Mevazin, today's act also shows in the Todos tab once you commit to it.
+// Inside mevazin, today's act also shows in the Todos tab once you commit to it.
 function notifyAct(){
   if(!EMBED || window.parent===window) return;
   const d=S.today, kept=d.kept?S.profile.practices.find(x=>practiceKey(x)===d.kept):null, l=LBY[d.lesson];
@@ -1338,7 +1338,7 @@ connect();
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden"){ lsWrite(); flush(); } else { checkDay(); checkStale(); } });
 window.addEventListener("focus",()=>checkDay());
 window.addEventListener("pagehide",()=>{ lsWrite(); flush(); });
-// Mevazin writes this key when it pulls from your account or signs you out; pick that up
+// mevazin writes this key when it pulls from your account or signs you out; pick that up
 // instead of writing the old copy back over it.
 window.addEventListener("storage",e=>{
   if(e.key!==LSK && e.key!==null) return;
