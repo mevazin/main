@@ -1270,7 +1270,10 @@
       document.getElementById("prayerMethod").value = String(s.method || "13");
       if (s.times && s.lastDate === todayISO()) renderPrayerTimes(s);
       else if (s.lat != null) fetchPrayerTimes();
-      else statusEl.textContent = tr("Tap “Use my location” to load athan times.");
+      else {
+        prayerListEl.replaceChildren();
+        statusEl.textContent = tr("Tap “Use my location” to load athan times.");
+      }
     }
 
     function nextPrayerName(times) {
@@ -2702,6 +2705,7 @@
     window.addEventListener("storage", (e) => {
       if (e.storageArea !== localStorage || (e.key && e.key.indexOf("todo-app-") !== 0)) return;
       render(); renderVeliPoints();
+      if (e.key === null || e.key === LEDGER_KEY) syncLedgerUI();
       if (document.getElementById("panel-archive").classList.contains("active")) renderArchive();
     });
 
@@ -2801,6 +2805,7 @@
       let signedInRunning = false;
 
       function rememberSynced(userId, keys) {
+        if (!currentUser || currentUser.id !== userId) return; // signed out meanwhile: leave nothing behind
         lastSyncedKeys = Object.assign({}, keys || {});
         const kept = {};
         BASE_KEYS.forEach(k => { if (lastSyncedKeys[k] != null) kept[k] = lastSyncedKeys[k]; });
@@ -3238,14 +3243,18 @@
       function rememberAttempt(blob, ticks) {
         const id = Math.random().toString(36).slice(2);
         // The last few saves of all devices, so ours is found even if another device saved after it.
-        blob.saveIds = [id, ...((lastCloudData && lastCloudData.saveIds) || [])].slice(0, 8);
+        blob.saveIds = [id, ...((lastCloudData && lastCloudData.saveIds) || [])].slice(0, 100);
         const keys = {};
         for (const k of BASE_KEYS) if (blob.keys[k] != null) keys[k] = blob.keys[k];
-        try { _setItem(ATTEMPT_KEY, JSON.stringify({ id, keys, ticks })); } catch (_) {}
+        try { _setItem(ATTEMPT_KEY, JSON.stringify({ list: [{ id, keys, ticks }, ...lostSaves()].slice(0, 3) })); } catch (_) {}
+      }
+      function lostSaves() {
+        const list = parseDoneMapJson(localStorage.getItem(ATTEMPT_KEY)).list;
+        return Array.isArray(list) ? list : [];
       }
       function ownLostSave(data) {
-        const a = parseDoneMapJson(localStorage.getItem(ATTEMPT_KEY));
-        if (!a.id || !(data.saveIds || []).includes(a.id)) return null;
+        const a = lostSaves().find(x => x && (data.saveIds || []).includes(x.id));
+        if (!a) return null;
         forgetTicks(a.ticks || []);
         _removeItem(ATTEMPT_KEY);
         return a.keys;
@@ -3308,7 +3317,11 @@
       async function withTimeout(query) {
         const c = new AbortController();
         const id = setTimeout(() => c.abort(), 15000);
-        try { return await query(c.signal); } finally { clearTimeout(id); }
+        try {
+          const res = await query(c.signal);
+          if (c.signal.aborted) throw new Error(tr("The account did not answer in time (timed out)"));
+          return res;
+        } finally { clearTimeout(id); }
       }
       function pullAndMerge(userId) { return oneAtATime(() => pullNow(userId)); }
       function pushLocalToCloud() { return oneAtATime(pushNow); }
@@ -3323,6 +3336,8 @@
         lastCloudData = row.data;
         const applied = applyCloudBlob(row.data, ownLostSave(row.data) || storedBase(userId) || lastSyncedKeys);
         rememberSynced(userId, row.data.keys);
+        // Took something over from another device: from here on, going back to the old value is a change.
+        if (lastSavedBlob && !blobsEqual(collectLocalBlob(), lastSavedBlob)) lastSavedBlob = null;
         return applied;
       }
 
@@ -3406,6 +3421,7 @@
             // A hidden tab can't show the question; it is asked when the tab is opened.
             if (document.visibilityState !== "visible") return;
             if (!confirm(tr("This device has records made without signing in. Add them to this account? If they belong to someone else, choose Cancel: you will be signed out and nothing is mixed."))) {
+              if (localStorage.getItem(OWNER_KEY) === user.id) return; // agreed to in another window meanwhile
               await supabase.auth.signOut({ scope: "local" });
               onSignedOut();
               setStatus(tr("Not signed in. The records on this device were not changed."), "ok");
@@ -3462,7 +3478,7 @@
         signedInMutex = signedInMutex.then(() => new Promise((resolve) => {
           setTimeout(() => {
             Promise.resolve()
-              .then(() => onSignedIn(user))
+              .then(() => oneAtATime(() => onSignedIn(user)))
               .catch((e) => console.error("onSignedIn failed:", e))
               .finally(resolve);
           }, 0);
@@ -3532,6 +3548,7 @@
           // The first sync may still be running: let it finish, then save.
           if (currentUser && !syncReady) await signedInMutex;
           clearTimeout(saveTimer);
+          lastSavedBlob = null; // the last save never gets skipped on a guess
           if (currentUser && syncReady) await pushLocalToCloud();
         } catch (e) {
           console.warn("Final save failed:", e);
@@ -3572,7 +3589,9 @@
 
       // The Yol tab writes from its own frame, which bypasses the setItem hook above.
       window.addEventListener("storage", (e) => {
-        if ((e.key === KURB_KEY || e.key === null) && e.storageArea === localStorage) scheduleCloudSave();
+        if (e.storageArea !== localStorage) return;
+        if (e.key === null || SYNC_KEYS.includes(e.key)) lastSavedBlob = null; // changed in another tab
+        if (e.key === KURB_KEY || e.key === null) scheduleCloudSave();
       });
 
       // A save that failed without a connection is tried again when it returns.
