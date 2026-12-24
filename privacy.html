@@ -20,14 +20,16 @@
     p, li { color:#e2e8f0; margin:6px 0; }
     ul { padding-left:20px; margin:6px 0; }
     a { color:var(--accent); }
+    header button { background:transparent; color:var(--accent); border:1px solid var(--line); border-radius:10px; padding:8px 14px; min-height:40px; font:inherit; cursor:pointer; }
+    [hidden] { display:none !important; }
     footer { color:var(--muted); font-size:.85rem; margin-top:24px; text-align:center; }
   </style>
 </head>
 <body>
-<main>
-  <header><a href="./">mevazin</a></header>
+<main id="en" lang="en">
+  <header><a href="./">mevazin</a><button type="button" data-to="tr" lang="tr">Türkçe</button></header>
   <h1>Privacy</h1>
-  <p class="date">Last updated: 14 December 2026</p>
+  <p class="date">Last updated: 25 December 2026</p>
   <p>mevazin makes simple tools for daily life: tasks, prayer times, a workout timer, a ledger and learning paths. This page explains what the app at app.mevazin.com keeps about you, where, and why. mevazin is responsible for your data, and we keep as little as we can.</p>
 
   <section>
@@ -39,14 +41,14 @@
     <h2>If you sign in with Google</h2>
     <ul>
       <li><strong>From Google</strong> we receive your email address and your basic Google profile (name and picture), only so we know which account is yours. We never see your Google password.</li>
-      <li><strong>What you enter in the app</strong> is saved to your account so it is the same on all your devices: tasks, prayer records, ledger entries, archive and learning progress. It is stored with Supabase, our database provider, on servers in London, UK.</li>
+      <li><strong>What you enter in the app</strong> is saved to your account so it is the same on all your devices: tasks, prayer records and archive, ledger entries (including your birth date and the dates you give for puberty and starting to pray), one place for prayer times (its coordinates), and your Yol notebook (name, school, notes and learning progress). Some of this is religious information, which is sensitive; we use it only to show it back to you. It is stored with Supabase, our database provider, on servers in London, UK.</li>
       <li>Only you can read or change your data. The database is set so each account can reach only its own records.</li>
     </ul>
   </section>
 
   <section>
     <h2>Prayer times and your location</h2>
-    <p>To show prayer times, the app asks for your location. If you allow it, your coordinates are sent to AlAdhan (api.aladhan.com), a free prayer-times service, to work out the times. The app remembers your location with your settings so it doesn't have to ask every day. You can say no and still use everything else.</p>
+    <p>To show prayer times, the app asks for your location. If you allow it, your coordinates are sent to AlAdhan (api.aladhan.com), a free prayer-times service, to work out the times. The app remembers your location on your device so it doesn't have to ask every day. If you sign in, one place is also saved to your account, so a new device can show prayer times straight away. You can say no and still use everything else.</p>
   </section>
 
   <section>
@@ -76,7 +78,7 @@
 
   <section>
     <h2>Keeping and deleting your data</h2>
-    <p>We keep your data while you have an account. Signing out removes it from that device; your account copy stays so you can sign in again. To delete your account and everything in it, email us and we will do it within 30 days.</p>
+    <p>We keep your data while you have an account. Signing out removes it from that device; your account copy stays so you can sign in again. If your account can't be reached at that moment, the app tells you before anything is removed. To delete your account and everything in it, email us and we will do it within 30 days.</p>
   </section>
 
   <section>
@@ -91,5 +93,88 @@
 
   <footer>mevazin · <a href="./">Back to the app</a></footer>
 </main>
+<main id="tr" lang="tr" hidden>
+  <header><a href="./">mevazin</a><button type="button" data-to="en" lang="en">English</button></header>
+  <h1>Gizlilik</h1>
+  <p class="date">Son güncelleme: 25 Aralık 2026</p>
+  <p>mevazin günlük hayat için sade araçlar yapar: yapılacaklar, namaz vakitleri, antrenman sayacı, namaz defteri ve öğrenme yolları. Bu sayfa, app.mevazin.com'daki uygulamanın senin hakkında neyi, nerede ve neden tuttuğunu anlatır. Verilerinden mevazin sorumludur ve elimizden geldiğince az veri tutarız.</p>
+
+  <section>
+    <h2>Giriş yapmazsan</h2>
+    <p>Girdiğin her şey kendi cihazında, kendi tarayıcında kalır. Bize ulaşmaz. Tarayıcı verilerini temizlersen silinir.</p>
+  </section>
+
+  <section>
+    <h2>Google ile giriş yaparsan</h2>
+    <ul>
+      <li><strong>Google'dan</strong> yalnız e-posta adresini ve temel profilini (ad ve resim) alırız; hangi hesabın senin olduğunu bilmek için. Google şifreni hiçbir zaman görmeyiz.</li>
+      <li><strong>Uygulamaya girdiklerin</strong> tüm cihazlarında aynı olsun diye hesabına kaydedilir: yapılacaklar, namaz kayıtları ve arşiv, defter bilgileri (doğum tarihin, buluğ ve namaza başlama için verdiğin tarihler dahil), namaz vakitleri için bir konum (koordinatları) ve Yol defterin (ad, mezhep, notlar ve öğrenme durumu). Bunların bir kısmı dinî bilgidir, yani hassastır; yalnız sana geri göstermek için kullanırız. Veriler, veritabanı sağlayıcımız Supabase'in Londra'daki (Birleşik Krallık) sunucularında saklanır.</li>
+      <li>Verilerini yalnız sen okuyabilir ve değiştirebilirsin. Veritabanı, her hesabın yalnız kendi kayıtlarına ulaşabileceği şekilde ayarlıdır.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Namaz vakitleri ve konumun</h2>
+    <p>Namaz vakitlerini göstermek için uygulama konumunu sorar. İzin verirsen koordinatların, vakitleri hesaplaması için ücretsiz bir servis olan AlAdhan'a (api.aladhan.com) gönderilir. Uygulama her gün sormamak için konumunu cihazında hatırlar. Giriş yaparsan, yeni bir cihaz vakitleri hemen gösterebilsin diye bir konum hesabına da kaydedilir. İzin vermeden de diğer her şeyi kullanabilirsin.</p>
+  </section>
+
+  <section>
+    <h2>Bildirimler</h2>
+    <p>Ezan bildirimlerini açarsan bunları kendi cihazın gösterir. Bir sunucudan göndermeyiz.</p>
+  </section>
+
+  <section>
+    <h2>Yapmadıklarımız</h2>
+    <ul>
+      <li>Reklam yok.</li>
+      <li>Takip ya da analiz aracı yok.</li>
+      <li>Uygulamanın çalışmasını sağlayan aşağıdaki sağlayıcılar dışında verilerini kimseye satmayız, kimseyle paylaşmayız.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Başka kimler var</h2>
+    <ul>
+      <li><strong>Google</strong> girişi yürütür.</li>
+      <li><strong>Supabase</strong> giriş yapanların verilerini saklar.</li>
+      <li><strong>AlAdhan</strong> konumundan namaz vakitlerini verir.</li>
+      <li><strong>GitHub</strong> uygulamanın sayfalarını barındırır ve her barındırma hizmeti gibi IP adresi gibi kısa teknik kayıtlar tutabilir.</li>
+    </ul>
+    <p>Her birinin kendi gizlilik politikası vardır.</p>
+  </section>
+
+  <section>
+    <h2>Verilerinin saklanması ve silinmesi</h2>
+    <p>Hesabın olduğu sürece verilerini saklarız. Çıkış yapmak onları o cihazdan siler; hesabındaki kopya, yeniden giriş yapabilmen için kalır. O anda hesabına ulaşılamazsa uygulama hiçbir şey silinmeden önce sana söyler. Hesabını ve içindeki her şeyi silmek için bize e-posta yaz; 30 gün içinde sileriz.</p>
+  </section>
+
+  <section>
+    <h2>Hakların</h2>
+    <p>Verilerini görmeyi, düzeltmeyi, indirmeyi ya da silinmesini her zaman isteyebilirsin.</p>
+  </section>
+
+  <section>
+    <h2>İletişim</h2>
+    <p><a href="mailto:contact@mevazin.com">contact@mevazin.com</a></p>
+  </section>
+
+  <footer>mevazin · <a href="./">Uygulamaya dön</a></footer>
+</main>
+<script>
+  // Same choice as the app: the TR/EN button there, else the device's language.
+  (function () {
+    var v = null;
+    try { v = localStorage.getItem("todo-app-lang-v1"); } catch (_) {}
+    if (v !== "tr" && v !== "en") v = String(navigator.language || "").toLowerCase().indexOf("tr") === 0 ? "tr" : "en";
+    function show(l) {
+      document.getElementById("tr").hidden = l !== "tr";
+      document.getElementById("en").hidden = l !== "en";
+      document.documentElement.lang = l;
+      document.title = l === "tr" ? "mevazin gizlilik" : "mevazin privacy";
+    }
+    document.querySelectorAll("[data-to]").forEach(function (b) { b.onclick = function () { show(b.dataset.to); }; });
+    show(v);
+  })();
+</script>
 </body>
 </html>
