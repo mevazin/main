@@ -2705,7 +2705,7 @@
     window.addEventListener("storage", (e) => {
       if (e.storageArea !== localStorage || (e.key && e.key.indexOf("todo-app-") !== 0)) return;
       render(); renderVeliPoints();
-      if (e.key === null || e.key === LEDGER_KEY) syncLedgerUI();
+      if (e.key === null || (e.key === LEDGER_KEY && (!e.newValue || !document.getElementById("panel-ledger").dataset.editing))) syncLedgerUI();
       if (document.getElementById("panel-archive").classList.contains("active")) renderArchive();
     });
 
@@ -2805,7 +2805,7 @@
       let signedInRunning = false;
 
       function rememberSynced(userId, keys) {
-        if (!currentUser || currentUser.id !== userId) return; // signed out meanwhile: leave nothing behind
+        if (localStorage.getItem(OWNER_KEY) !== userId) return; // signed out meanwhile: leave nothing behind
         lastSyncedKeys = Object.assign({}, keys || {});
         const kept = {};
         BASE_KEYS.forEach(k => { if (lastSyncedKeys[k] != null) kept[k] = lastSyncedKeys[k]; });
@@ -3230,8 +3230,8 @@
           .select("updated_at")
           .abortSignal(signal));
         if (error) throw error;
-        _removeItem(ATTEMPT_KEY); // answered: not a lost save
         if (!data || !data.length) return false;
+        _removeItem(ATTEMPT_KEY); // answered: not a lost save
         lastCloudUpdatedAt = data[0].updated_at || payload.updated_at;
         rememberSynced(userId, blob.keys);
         forgetTicks(ticks);
@@ -3478,7 +3478,7 @@
         signedInMutex = signedInMutex.then(() => new Promise((resolve) => {
           setTimeout(() => {
             Promise.resolve()
-              .then(() => oneAtATime(() => onSignedIn(user)))
+              .then(() => oneAtATime(() => currentUser && currentUser.id === user.id ? onSignedIn(user) : undefined))
               .catch((e) => console.error("onSignedIn failed:", e))
               .finally(resolve);
           }, 0);
