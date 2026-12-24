@@ -1454,7 +1454,7 @@
             if (times) days[toDayKey(new Date(m.getFullYear(), m.getMonth(), i + 1))] = times;
           });
         }
-        if (Object.keys(days).length) localStorage.setItem(TIMES_CACHE_KEY, JSON.stringify({ place: timesPlaceKey(s), days }));
+        if (Object.keys(days).length && timesPlaceKey(loadPrayerSettings()) === timesPlaceKey(s)) localStorage.setItem(TIMES_CACHE_KEY, JSON.stringify({ place: timesPlaceKey(s), days }));
       } catch (_) { /* offline: try again another time */ }
       finally { cachingMonths = false; }
     }
@@ -2789,6 +2789,7 @@
       let applyingCloud = false;
       let saveTimer = null;
       let unsaved = false;
+      let lastSavedBlob = null;
       let lastCloudData = null; // the account's copy as last read or saved
       let lastCloudUpdatedAt = null;
       // What the cloud row held when this device last pulled or pushed it: the common
@@ -3062,7 +3063,10 @@
               };
               const localV = parseV(localStorage.getItem(k));
               const cloudV = parseV(val);
-              const awarded = settleAwards(Object.assign({}, cloudV.awarded, localV.awarded));
+              let awarded = Object.assign({}, cloudV.awarded, localV.awarded);
+              // Same prayer scored on two devices: the better result, on both.
+              for (const f of Object.keys(cloudV.awarded)) awarded[f] = Math.max(cloudV.awarded[f] | 0, awarded[f] | 0);
+              awarded = settleAwards(awarded);
               let total = 0;
               Object.keys(awarded).forEach(ak => { total += awarded[ak]|0; });
               localStorage.setItem(k, JSON.stringify({ total, awarded }));
@@ -3087,7 +3091,8 @@
               const cloudA = parseA(val);
               const byId = new Map();
               cloudA.forEach(r => { if (r && r.id) byId.set(r.id, r); });
-              localA.forEach(r => { if (r && r.id) byId.set(r.id, r); });
+              const rank = (r) => ARCHIVE_STATUS_RANK[r.status] || 0;
+              localA.forEach(r => { if (r && r.id && !(byId.has(r.id) && rank(byId.get(r.id)) > rank(r))) byId.set(r.id, r); });
               const extras = [];
               [...cloudA, ...localA].forEach(r => { if (r && !r.id) extras.push(r); });
               let rows = [...byId.values(), ...extras];
@@ -3209,17 +3214,18 @@
       async function saveCloudIfUnchanged(userId, blob, expectedUpdatedAt) {
         if (!expectedUpdatedAt) { await upsertCloud(userId, blob); return true; }
         const ticks = Object.keys(parseDoneMapJson(localStorage.getItem(UNSAVED_TICKS_KEY)));
-        blob.saveId = Math.random().toString(36).slice(2);
         rememberAttempt(blob, ticks);
         const payload = { data: blob, updated_at: new Date().toISOString() };
-        const { data, error } = await supabase
+        const { data, error } = await withTimeout((signal) => supabase
           .from("app_state")
           .update(payload)
           .eq("user_id", userId)
           .eq("app_id", APP_ID)
           .eq("updated_at", expectedUpdatedAt)
-          .select("updated_at");
+          .select("updated_at")
+          .abortSignal(signal));
         if (error) throw error;
+        _removeItem(ATTEMPT_KEY); // answered: not a lost save
         if (!data || !data.length) return false;
         lastCloudUpdatedAt = data[0].updated_at || payload.updated_at;
         rememberSynced(userId, blob.keys);
@@ -3230,14 +3236,18 @@
       // Kept on the device before a save is sent. If the answer never comes (connection lost, app
       // closed), the account's copy is recognised as our own and nothing in it is added up again.
       function rememberAttempt(blob, ticks) {
+        const id = Math.random().toString(36).slice(2);
+        // The last few saves of all devices, so ours is found even if another device saved after it.
+        blob.saveIds = [id, ...((lastCloudData && lastCloudData.saveIds) || [])].slice(0, 8);
         const keys = {};
         for (const k of BASE_KEYS) if (blob.keys[k] != null) keys[k] = blob.keys[k];
-        try { _setItem(ATTEMPT_KEY, JSON.stringify({ id: blob.saveId, keys, ticks })); } catch (_) {}
+        try { _setItem(ATTEMPT_KEY, JSON.stringify({ id, keys, ticks })); } catch (_) {}
       }
       function ownLostSave(data) {
         const a = parseDoneMapJson(localStorage.getItem(ATTEMPT_KEY));
-        if (!a.id || a.id !== data.saveId) return null;
+        if (!a.id || !(data.saveIds || []).includes(a.id)) return null;
         forgetTicks(a.ticks || []);
+        _removeItem(ATTEMPT_KEY);
         return a.keys;
       }
 
@@ -3249,7 +3259,6 @@
 
       async function upsertCloud(userId, blob) {
         const ticks = Object.keys(parseDoneMapJson(localStorage.getItem(UNSAVED_TICKS_KEY)));
-        blob.saveId = Math.random().toString(36).slice(2);
         rememberAttempt(blob, ticks);
         const payload = {
           user_id: userId,
@@ -3257,12 +3266,14 @@
           data: blob,
           updated_at: new Date().toISOString(),
         };
-        const { data, error } = await supabase
+        const { data, error } = await withTimeout((signal) => supabase
           .from("app_state")
           .upsert(payload, { onConflict: "user_id,app_id" })
           .select("updated_at")
-          .single();
+          .abortSignal(signal)
+          .single());
         if (error) throw error;
+        _removeItem(ATTEMPT_KEY);
         lastCloudUpdatedAt = data?.updated_at || payload.updated_at;
         rememberSynced(userId, blob.keys);
         forgetTicks(ticks);
@@ -3284,8 +3295,26 @@
         }, 800);
       }
 
+      // Reads and saves of the account run strictly one after another, across this device's tabs too:
+      // an old answer arriving after a newer save would otherwise undo what was just saved.
+      let cloudQueue = Promise.resolve();
+      function oneAtATime(work) {
+        const run = () => navigator.locks ? navigator.locks.request("mevazin-sync", work) : work();
+        const p = cloudQueue.then(run);
+        cloudQueue = p.catch(() => {});
+        return p;
+      }
+      /** A save without an answer must not hold up the queue for ever. */
+      async function withTimeout(query) {
+        const c = new AbortController();
+        const id = setTimeout(() => c.abort(), 15000);
+        try { return await query(c.signal); } finally { clearTimeout(id); }
+      }
+      function pullAndMerge(userId) { return oneAtATime(() => pullNow(userId)); }
+      function pushLocalToCloud() { return oneAtATime(pushNow); }
+
       /** Merge in whatever another device saved since we last synced. */
-      async function pullAndMerge(userId) {
+      async function pullNow(userId) {
         const row = await fetchCloudRow(userId);
         if (!currentUser || currentUser.id !== userId) return false;
         if (!row || !cloudHasData(row.data)) return false;
@@ -3297,19 +3326,26 @@
         return applied;
       }
 
-      async function pushLocalToCloud() {
+      async function pushNow() {
         if (!currentUser) return;
         const userId = currentUser.id;
         // Pull and merge first, then save only if nobody saved in between;
         // otherwise merge again. Saving never wipes out another device's changes.
         for (let attempt = 0; attempt < 4; attempt++) {
-          await pullAndMerge(userId);
+          await pullNow(userId);
           if (!currentUser || currentUser.id !== userId) return;
           const blob = collectLocalBlob();
-          // Nothing new for the account: don't save, or two open devices would keep waking each other.
-          if ((lastCloudUpdatedAt && lastCloudData && blobsEqual(blob, lastCloudData)) ||
-              await saveCloudIfUnchanged(userId, blob, lastCloudUpdatedAt)) {
-            lastCloudData = blob;
+          // Nothing new for the account, or exactly what this device saved last time and another one
+          // sees differently (two cities, say): don't save, or two open devices keep waking each other.
+          const nothingNew = lastCloudUpdatedAt && lastCloudData &&
+            (blobsEqual(blob, lastCloudData) || (lastSavedBlob && blobsEqual(blob, lastSavedBlob)));
+          if (nothingNew) {
+            forgetTicks(Object.keys(parseDoneMapJson(localStorage.getItem(UNSAVED_TICKS_KEY))));
+            setStatus(tr("Synced to your account"), "ok");
+            return;
+          }
+          if (await saveCloudIfUnchanged(userId, blob, lastCloudUpdatedAt)) {
+            lastCloudData = lastSavedBlob = blob;
             setStatus(tr("Synced to your account"), "ok");
             return;
           }
@@ -3320,6 +3356,7 @@
       }
 
       function clearLocalAppData() {
+        delete document.getElementById("panel-ledger").dataset.editing;
         for (const k of SYNC_KEYS) _removeItem(k);
         for (const k of DEVICE_KEYS) _removeItem(k);
         notified = new Set();
@@ -3330,7 +3367,7 @@
         const k = parseDoneMapJson(localStorage.getItem(KURB_KEY));
         const any = (o) => !!o && Object.keys(o).length > 0;
         const t = k.today || {}, g = k.progress || {}, p = k.profile || {};
-        return !!(p.onboarded || p.name || any(g.studied) || any(g.books) || any(k.days) ||
+        return !!(p.onboarded || p.name || (p.practices || []).length || any(p.cues) || any(g.studied) || any(g.books) || any(k.days) ||
           t.commit || t.reflect || t.shukr || t.niyet || t.instead);
       }
 
@@ -3338,6 +3375,7 @@
       function hasOwnRecords() {
         const L = loadLedger();
         return load().some(it => it && !it.kind) || !!(L.bday || L.puberty || L.onTime || L.makeup) ||
+          Object.values(L.qadaPending || {}).some(Boolean) ||
           loadArchive().some(r => r && r.status !== "missed") || yolHasContent();
       }
 
@@ -3360,8 +3398,9 @@
         // Local list already painted; cloud is background-only. Never clear UI while waiting.
         setStatus(tr("Syncing with your account…"));
         try {
-          const row = await fetchCloudRow(user.id);
+          let row = await fetchCloudRow(user.id);
           if (!currentUser || currentUser.id !== user.id) return; // signed out meanwhile
+          owner = localStorage.getItem(OWNER_KEY); // another window may have settled it
           // Records made here without signing in may be someone else's: ask before mixing them in.
           if (!owner && hasOwnRecords()) {
             // A hidden tab can't show the question; it is asked when the tab is opened.
@@ -3372,6 +3411,8 @@
               setStatus(tr("Not signed in. The records on this device were not changed."), "ok");
               return;
             }
+            row = await fetchCloudRow(user.id); // another device may have saved while the question was open
+            if (!currentUser || currentUser.id !== user.id) return;
           }
           if (!row || !cloudHasData(row.data)) {
             _setItem(OWNER_KEY, user.id);
@@ -3444,6 +3485,8 @@
         syncReady = false;
         lastCloudUpdatedAt = null;
         lastCloudData = null;
+        lastSavedBlob = null;
+        lastSyncedKeys = null;
         cloudPullScheduledFor = null;
         updateAuthUI();
         setStatus("");
