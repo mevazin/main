@@ -538,7 +538,7 @@
       "Sunrise · Fajr ends": "Güneş · sabah vakti biter",
       "Location needed.": "Konum gerekli.",
       "Loading prayer times…": "Namaz vakitleri yükleniyor…",
-      "Could not update (no connection?). Showing the times saved earlier today.": "Güncellenemedi (bağlantı yok mu?). Bugün daha önce kaydedilen vakitler gösteriliyor.",
+      "Could not update (no connection?). Showing the saved times for today.": "Güncellenemedi (bağlantı yok mu?). Bugün için kayıtlı vakitler gösteriliyor.",
       "Could not load times. Check network and try Refresh.": "Vakitler yüklenemedi. Bağlantını kontrol edip Yenile'ye dokun.",
       "Asking for location…": "Konum isteniyor…",
       "Geolocation not supported on this browser.": "Bu tarayıcı konumu desteklemiyor.",
@@ -949,6 +949,7 @@
         check.type = "button";
         check.className = "check";
         const tickKey = todoFocusKey(item);
+        li.dataset.key = tickKey;
         const waiting = pendingTicks.has(tickKey);
         if (waiting) li.classList.add("done");
         check.onclick = () => {
@@ -1032,6 +1033,8 @@
       }
       const hadFocus = document.activeElement && document.activeElement.closest ? document.activeElement.closest("#panel-todo li") : null;
       const focusAt = hadFocus ? [...document.querySelectorAll("#panel-todo li")].indexOf(hadFocus) : -1;
+      const focusKey = hadFocus ? hadFocus.dataset.key : "";
+      const focusCls = hadFocus && document.activeElement.classList.contains("del") ? ".del" : ".check";
       listEl.replaceChildren(frag);
       // Newest day first, and in prayer order within a day.
       earlier.sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
@@ -1040,7 +1043,9 @@
       if (focusAt >= 0) {
         // Ticking rebuilds the list; keep keyboard and screen reader users where they were.
         const lis = [...document.querySelectorAll("#panel-todo li")];
-        const btn = lis.length ? lis[Math.min(focusAt, lis.length - 1)].querySelector(".check") : null;
+        // The same todo if it is still there, else the one that took its place.
+        const li = lis.find(x => x.dataset.key === focusKey) || lis[Math.min(focusAt, lis.length - 1)];
+        const btn = li ? li.querySelector(focusCls) || li.querySelector(".check") : null;
         if (btn) btn.focus({ preventScroll: true });
       }
       document.getElementById("earlierSummary").textContent = tr("Earlier salah not ticked ({0})", earlier.length);
@@ -1475,6 +1480,10 @@
         const times = pickTimes(data.data.timings || {});
         if (!times) throw new Error("API error");
         const meta = data.data.meta || {};
+        // Something may have changed while waiting (another place, a switch, signing out).
+        const now = loadPrayerSettings();
+        if (now.lat !== s.lat || now.lon !== s.lon) return;
+        Object.assign(s, now);
         s.method = method;
         s.times = times;
         s.lastDate = todayISO();
@@ -1488,7 +1497,7 @@
         if (hadCache) {
           // Keep showing today's saved times, and say so when the user asked for an update.
           renderPrayerTimes(s);
-          if (!quiet) statusEl.textContent = tr("Could not update (no connection?). Showing the times saved earlier today.");
+          if (!quiet) statusEl.textContent = tr("Could not update (no connection?). Showing the saved times for today.");
         } else {
           statusEl.textContent = tr("Could not load times. Check network and try Refresh.");
         }
@@ -1505,6 +1514,7 @@
         const s = loadPrayerSettings();
         s.lat = pos.coords.latitude;
         s.lon = pos.coords.longitude;
+        s.placeAt = Date.now();
         savePrayerSettings(s);
         fetchPrayerTimes();
       }, err => {
@@ -1518,11 +1528,13 @@
       s.lat = 41.0082;
       s.lon = 28.9784;
       s.placeLabel = "Istanbul";
+      s.placeAt = Date.now();
       savePrayerSettings(s);
       fetchPrayerTimes();
     };
     document.getElementById("refreshPrayersBtn").onclick = fetchPrayerTimes;
     document.getElementById("clearSalahBtn").onclick = () => {
+      commitAllTicks(); // a tick still waiting for undo counts first
       const all = load();
       const salah = all.filter(it => it.kind === "prayer");
       if (!salah.length) { statusEl.textContent = tr("No salah todos to clear."); return; }
@@ -2101,7 +2113,7 @@
       // Miss once the salah's window has closed (Fajr at sunrise, Isha/Witr at next Fajr).
       const now = new Date();
       for (const it of items) {
-        if (it.kind !== "prayer" || it.done || !SALAH_SET.has(it.prayer)) continue;
+        if (it.kind !== "prayer" || it.done || !SALAH_SET.has(it.prayer) || pendingTicks.has(todoFocusKey(it))) continue;
         const date = it.date || today;
         if (now >= salahWindowEnd(it.prayer, date)) {
           if (closedBeforeReset(it.prayer, date)) continue;
@@ -2356,6 +2368,7 @@
 
     document.getElementById("clearArchiveBtn").onclick = () => {
       if (!confirm(tr("Clear entire archive? Your points and ledger stay."))) return;
+      commitAllTicks(); // a tick still waiting for undo counts first
       localStorage.setItem(ARCHIVE_CLEARED_KEY, new Date().toISOString());
       saveArchive([]);
       renderArchive();
@@ -2452,7 +2465,7 @@
 
       const keep = [];
       for (const it of items) {
-        if (it.kind !== "habit" || it.done) { keep.push(it); continue; }
+        if (it.kind !== "habit" || it.done || pendingTicks.has(todoFocusKey(it))) { keep.push(it); continue; }
         const h = HABITS.find(x => x.id === it.habitId);
         if (!h || !habitExpiredFn(h.id, it.date)) { keep.push(it); continue; }
         archivePrayer({
@@ -2507,6 +2520,7 @@
       return !!end && end <= new Date(at);
     }
     function resetTrackingProgress() {
+      commitAllTicks(); // a tick still waiting for undo counts first
       const now = new Date();
       // Write the reset time first so nothing below is scored as a miss.
       localStorage.setItem(RESET_KEY, now.toISOString());
@@ -2746,7 +2760,7 @@
       // Last synced copy of the single-value keys. It survives closing the app, so a change made
       // just before closing, or while the first pull was still running, is merged, not overwritten.
       const BASE_KEY = "todo-app-sync-base-v1";
-      const BASE_KEYS = ["todo-app-prayer-settings-v1", "todo-app-ledger-v1"];
+      const BASE_KEYS = ["todo-app-prayer-settings-v1", "todo-app-ledger-v1", "kurb-yolu:v1"];
       // Salah counted here since the last save, so a prayer ticked on two devices is counted once.
       const DEVICE_KEYS = [BASE_KEY, TIMES_CACHE_KEY, UNSAVED_TICKS_KEY, "todo-app-athan-notified"];
 
@@ -2807,10 +2821,12 @@
       function settingsForCloud(raw) {
         const p = (x) => { try { return JSON.parse(x || "{}") || {}; } catch (_) { return {}; } };
         const s = p(raw), b = p(lastSyncedKeys && lastSyncedKeys["todo-app-prayer-settings-v1"]);
-        const place = b.lat != null ? b : s;
+        // The place chosen last, on any device. "notify" is only for devices still on the old version.
+        const place = b.lat != null && !((s.placeAt || 0) > (b.placeAt || 0)) ? b : s;
         return JSON.stringify({
           method: s.method, autoTodos: s.autoTodos,
-          lat: place.lat ?? null, lon: place.lon ?? null, placeLabel: place.placeLabel || "",
+          lat: place.lat ?? null, lon: place.lon ?? null, placeLabel: place.placeLabel || "", placeAt: place.placeAt,
+          notify: b.notify ?? s.notify,
         });
       }
       function collectLocalBlob() {
@@ -2941,7 +2957,7 @@
           if (cloud[f] != null && (!baseRaw || local[f] == null || local[f] === base[f])) out[f] = cloud[f];
         }
         if (local.lat == null && cloud.lat != null) {
-          for (const f of ["lat", "lon", "placeLabel"]) out[f] = cloud[f];
+          for (const f of ["lat", "lon", "placeLabel", "placeAt"]) out[f] = cloud[f];
           out.times = null; out.lastDate = null;
         } else if (String(out.method || "13") !== String(local.method || "13")) {
           out.lastDate = null; // times of the old method: load them again
@@ -2977,7 +2993,10 @@
           const kurbWiped = Math.max(Number(data.keys[KURB_WIPED_KEY]) || 0, Number(localStorage.getItem(KURB_WIPED_KEY)) || 0);
           if (kurbWiped) _setItem(KURB_WIPED_KEY, String(kurbWiped));
           // The cloud copy no longer holds a notebook, but this device still does: drop it if it predates the wipe.
-          if (kurbWiped && !data.keys[KURB_KEY] && mergeKurb(localStorage.getItem(KURB_KEY), null, kurbWiped) === "") localStorage.removeItem(KURB_KEY);
+          if (kurbWiped && !data.keys[KURB_KEY] && localStorage.getItem(KURB_KEY)) {
+            const left = mergeKurb(localStorage.getItem(KURB_KEY), null, kurbWiped);
+            if (left) localStorage.setItem(KURB_KEY, left); else localStorage.removeItem(KURB_KEY);
+          }
           const cloudCleared = typeof data.keys[ARCHIVE_CLEARED_KEY] === "string" ? data.keys[ARCHIVE_CLEARED_KEY] : "";
           const clearedAt = cloudCleared > archiveClearedAt() ? cloudCleared : archiveClearedAt();
           if (clearedAt) _setItem(ARCHIVE_CLEARED_KEY, clearedAt);
@@ -3091,6 +3110,17 @@
                 }
                 continue;
               }
+            }
+            // First sync without a known base: the account's counters, plus what was ticked here meanwhile.
+            if (k === "todo-app-ledger-v1" && !base && val != null && !adoptCloudReset) {
+              const awarded = parseDoneMapJson(data.keys[VELI_KEY]).awarded || {};
+              const L = parseDoneMapJson(val);
+              for (const [key, t] of Object.entries(parseDoneMapJson(localStorage.getItem(UNSAVED_TICKS_KEY)))) {
+                if (("salah-ontime:" + key) in awarded || ("salah-makeup:" + key) in awarded) continue;
+                L[t.f] = (L[t.f] | 0) + (t.r | 0);
+              }
+              localStorage.setItem(k, JSON.stringify(L));
+              continue;
             }
             if (val == null) localStorage.removeItem(k);
             else localStorage.setItem(k, typeof val === "string" ? val : JSON.stringify(val));
@@ -3236,7 +3266,7 @@
           lastAttempt = null;
           return false;
         }
-        const applied = applyCloudBlob(row.data, lastSyncedKeys || storedBase(userId));
+        const applied = applyCloudBlob(row.data, storedBase(userId) || lastSyncedKeys);
         rememberSynced(userId, row.data.keys);
         return applied;
       }
@@ -3314,7 +3344,7 @@
             }
             _setItem(OWNER_KEY, user.id);
             lastCloudUpdatedAt = row.updated_at;
-            const applied = !!applyCloudBlob(row.data, lastSyncedKeys || storedBase(user.id));
+            const applied = !!applyCloudBlob(row.data, storedBase(user.id) || lastSyncedKeys);
             rememberSynced(user.id, row.data.keys);
             // Status only after fetch finishes — never claim "loaded" early or when nothing changed
             if (applied) setStatus(tr("Loaded data from your account"), "ok");

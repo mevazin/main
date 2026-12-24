@@ -33,7 +33,7 @@ self.addEventListener("fetch", (event) => {
       })
       // The Yol tab asks for yol.html?embed=1: match without the query. The app itself is the
       // fallback only for whole pages, never inside a frame or in place of another file.
-      .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) =>
+      .catch(() => caches.match(req).then((hit) => hit || caches.match(req, { ignoreSearch: true })).then((hit) =>
         hit || (req.mode === "navigate" && req.destination === "document" ? caches.match("index.html") : Response.error())))
   );
 });

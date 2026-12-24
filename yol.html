@@ -1260,7 +1260,8 @@ async function applyImport(){
     const keepLang=S.profile.lang, man=S.profile.langManual;
     S.profile={...imp.profile, lang:man?keepLang:imp.profile.lang, updatedAt:Date.now()};
     S.progress={...imp.progress, updatedAt:Date.now()};
-    S.days={...imp.days}; const td=S.days[todayKey()]; delete S.days[todayKey()];
+    // Restored days count as written now, so an earlier "delete all" doesn't remove them again.
+    S.days=Object.fromEntries(Object.entries(imp.days||{}).map(([k,v])=>[k,{...v,updatedAt:Date.now()}])); const td=S.days[todayKey()]; delete S.days[todayKey()];
     S.today = td ? {...td,updatedAt:Date.now()} : newDay();
     if(mode==="db"){
       await coll().doc("profile").set(S.profile); await coll().doc("progress").set(S.progress);
