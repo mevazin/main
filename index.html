@@ -580,6 +580,7 @@
       "late": "kaza / geç",
       "missed": "kılınmadı",
       "not done": "yapılmadı",
+      "no connection": "bağlantı yok",
       "done late": "geç yapıldı",
       "Istanbul": "İstanbul",
       "Your location ({0}, {1})": "Konumun ({0}, {1})",
@@ -1241,11 +1242,13 @@
       metaEl.textContent = focusLabel() + tr("Round {0} / {1}", round, totalRounds);
     }
     /** A sleeping phone silences the beeps, so the screen stays on while the timer runs. */
-    let wakeLock = null;
+    let wakeLock = null, wakeAsked = false;
     async function keepScreenOn() {
+      if (wakeAsked) return; // looked at again when the answer comes
       try {
         if (running && document.visibilityState === "visible" && navigator.wakeLock && (!wakeLock || wakeLock.released)) {
-          wakeLock = await navigator.wakeLock.request("screen");
+          wakeAsked = true;
+          try { wakeLock = await navigator.wakeLock.request("screen"); } finally { wakeAsked = false; }
         }
         if (!running && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
       } catch (_) {}
@@ -1490,7 +1493,7 @@
         for (const add of [0, 1]) {
           const m = new Date(now.getFullYear(), now.getMonth() + add, 1);
           const res = await fetch("https://api.aladhan.com/v1/calendar/" + m.getFullYear() + "/" + (m.getMonth() + 1) +
-            "?latitude=" + s.lat + "&longitude=" + s.lon + "&method=" + (s.method || "13"));
+            "?latitude=" + Number(s.lat).toFixed(2) + "&longitude=" + Number(s.lon).toFixed(2) + "&method=" + (s.method || "13"));
           const data = await res.json();
           if (!data || data.code !== 200 || !Array.isArray(data.data)) continue;
           data.data.forEach((row, i) => {
@@ -1517,8 +1520,8 @@
       const hadCache = !!(s.times && s.lastDate === todayISO());
       if (!quiet || !hadCache) statusEl.textContent = tr("Loading prayer times…");
       const method = document.getElementById("prayerMethod").value || s.method || "13";
-      const url = "https://api.aladhan.com/v1/timings?latitude=" + s.lat +
-        "&longitude=" + s.lon + "&method=" + method;
+      const url = "https://api.aladhan.com/v1/timings?latitude=" + Number(s.lat).toFixed(2) +
+        "&longitude=" + Number(s.lon).toFixed(2) + "&method=" + method;
       try {
         const res = await fetch(url);
         const data = await res.json();
@@ -1731,12 +1734,15 @@
       if (start && parseYMD(date || todayISO()) < start) return false; // not owed yet, so nothing to pay
       return !(parseStartedPraying(L.startedPraying) && L.trackingStartedAt && (date || todayISO()) <= L.trackingStartedAt);
     }
-    /** Tracking starts today: days up to now are credited by the month, so their ticks must not lower the debt again. */
+    /**
+     * Tracking starts today. With a started-praying month, days up to now are credited as prayed, so ticks
+     * from those days must not lower the debt again: remember how much they were. The counters themselves
+     * stay, and count in full when no month is set. Qada entered by hand always counts.
+     */
     function startTracking(L) {
       L.trackingStartedAt = todayISO();
-      if (!parseStartedPraying(L.startedPraying)) return;
-      L.onTime = 0;
-      L.makeup = L.qadaRegistered | 0; // qada entered by hand still counts
+      L.coveredOnTime = L.onTime | 0;
+      L.coveredMakeup = Math.max(0, (L.makeup | 0) - (L.qadaRegistered | 0));
     }
     function saveLedger(L) { localStorage.setItem(LEDGER_KEY, JSON.stringify(L)); }
 
@@ -1788,8 +1794,9 @@
       const start = accountabilityStart(L);
       if (!start) return null;
       const today = new Date();
-      const green = Math.max(0, L.onTime|0);
-      const orange = Math.max(0, L.makeup|0);
+      const covered = !!parseStartedPraying(L.startedPraying) && !!L.trackingStartedAt;
+      const green = Math.max(0, (L.onTime|0) - (covered ? L.coveredOnTime|0 : 0));
+      const orange = Math.max(0, (L.makeup|0) - (covered ? L.coveredMakeup|0 : 0));
       const RAKATS_PER_DAY = RAKATS_PER_DAY_LEDGER;
       if (start > today) {
         return {
@@ -1994,6 +2001,8 @@
       const L = loadLedger();
       L.onTime = 0;
       L.makeup = 0;
+      L.coveredOnTime = 0;
+      L.coveredMakeup = 0;
       L.qadaRegistered = 0;
       L.qadaPending = emptyQadaPending();
       L.trackingStartedAt = todayISO();
@@ -2592,7 +2601,7 @@
     /** First place ever set here, with no records and no account: today's earlier salah were not the app's to track. */
     function noteFirstUse() {
       if (localStorage.getItem(FIRST_USE_KEY) || localStorage.getItem("todo-app-owner-v1")) return;
-      if (loadPrayerSettings().lat != null || loadArchive().length || load().some(it => it.kind === "prayer")) return;
+      if (loadPrayerSettings().lat != null || loadArchive().some(x => SALAH_SET.has(x.prayer)) || load().some(it => it.kind === "prayer")) return;
       localStorage.setItem(FIRST_USE_KEY, new Date().toISOString());
     }
     function closedBeforeReset(id, date) {
@@ -3525,6 +3534,7 @@
             _setItem(OWNER_KEY, user.id);
             lastCloudUpdatedAt = row.updated_at;
             lastCloudData = row.data;
+            _removeItem("todo-app-first-use-v1"); // the account was in use before: its salah count as usual
             const applied = !!applyCloudBlob(row.data, ownLostSave(row.data) || storedBase(user.id) || lastSyncedKeys);
             rememberSynced(user.id, row.data.keys);
             // Status only after fetch finishes — never claim "loaded" early or when nothing changed
@@ -3632,7 +3642,7 @@
         } catch (e) {
           console.warn("Final save failed:", e);
           if (!confirm(tr("Your latest changes could not be saved to your account. Sign out anyway? They will be removed from this device."))) {
-            setStatus(tr("Still signed in — changes not saved yet: {0}", e.message || e), "err");
+            setStatus(tr("Still signed in — changes not saved yet: {0}", noConnection(e) ? tr("no connection") : e.message || e), "err");
             return;
           }
         }
