@@ -1586,6 +1586,15 @@
       }
     }
 
+    function setPlace(place, label) {
+      noteFirstUse();
+      const s = loadPrayerSettings();
+      if (s.lat !== place.lat || s.lon !== place.lon) dropTimes(s);
+      Object.assign(s, { lat: place.lat, lon: place.lon, placeLabel: label, placeAt: Date.now() });
+      savePrayerSettings(s);
+      render(); // the "set your place" line goes
+      fetchPrayerTimes();
+    }
     function locate() {
       statusEl.textContent = tr("Asking for location…");
       if (!navigator.geolocation) {
@@ -1593,15 +1602,7 @@
         return;
       }
       navigator.geolocation.getCurrentPosition(pos => {
-        noteFirstUse();
-        const s = loadPrayerSettings();
-        s.lat = Math.round(pos.coords.latitude * 100) / 100; // about 1 km: enough for prayer times
-        s.lon = Math.round(pos.coords.longitude * 100) / 100;
-        s.placeLabel = "";
-        dropTimes(s);
-        s.placeAt = Date.now();
-        savePrayerSettings(s);
-        fetchPrayerTimes();
+        setPlace(coarse({ lat: pos.coords.latitude, lon: pos.coords.longitude }), ""); // about 1 km: enough for prayer times
       }, err => {
         statusEl.textContent = tr(err.code === 1 ? "Location is not allowed for this site. Allow it in your browser settings, or tap “Use Istanbul”."
           : "Your location could not be found. Try again, or tap “Use Istanbul”.");
@@ -1619,15 +1620,7 @@
     })();
     document.getElementById("locateBtn").onclick = locate;
     document.getElementById("istanbulBtn").onclick = () => {
-      noteFirstUse();
-      const s = loadPrayerSettings();
-      s.lat = ISTANBUL.lat;
-      s.lon = ISTANBUL.lon;
-      s.placeLabel = "Istanbul";
-      dropTimes(s);
-      s.placeAt = Date.now();
-      savePrayerSettings(s);
-      fetchPrayerTimes();
+      setPlace(ISTANBUL, "Istanbul");
     };
     document.getElementById("refreshPrayersBtn").onclick = fetchPrayerTimes;
     document.getElementById("clearSalahBtn").onclick = () => {
@@ -2049,9 +2042,12 @@
       if (!confirm(tr("Restart tracking will reset the ticked salah counters (on time and late) to 0 and restart tracking from today. Days since the last start will count as already prayed. The qada you registered and the historical debt stay. Continue?"))) return;
       const L = loadLedger();
       L.onTime = 0;
-      L.makeup = L.qadaRegistered | 0; // qada entered by hand is never lost here
+      // Qada entered by hand is never lost here. What went beyond the historical debt paid for
+      // days that are credited from now on, so it must not pay for later days as well.
+      L.makeup = L.qadaRegistered | 0;
       L.coveredOnTime = 0;
-      L.coveredMakeup = 0;
+      L.coveredMakeup = Math.max(0, L.makeup - ((ledgerCounts(L) || {}).historical | 0));
+      L.coveredUntil = todayISO();
       L.qadaPending = emptyQadaPending();
       L.trackingStartedAt = todayISO();
       saveLedger(L);
@@ -2376,7 +2372,7 @@
      */
     function salahWindowEnd(prayer, date) {
       const t = loadPrayerSettings().times;
-      if (!t) return dateAt(date, "00:00", 1);
+      if (!t) return prayer === "Isha" || prayer === "Witr" ? dateAt(date, "05:00", 1) : dateAt(date, "00:00", 1);
       if (prayer === "Isha" || prayer === "Witr") return dateAt(date, t.Fajr, 1);
       if (prayer === "Fajr") return dateAt(date, t.Sunrise || t.Dhuhr, 0);
       const idx = PRAYER_NAMES.indexOf(prayer);
@@ -2552,7 +2548,7 @@
         if (habitId === "brush-am") {
           if (age > 0) return true;
           const dhuhr = prayerTimeToday("Dhuhr");
-          return mins >= (dhuhr != null ? dhuhr : 12 * 60); // no times yet: noon
+          return mins >= (dhuhr != null ? dhuhr : prayerSettings.lat == null ? 12 * 60 : 24 * 60); // no place: noon; times still loading: wait
         }
         if (habitId === "brush-pm") {
           if (age > 1) return true;
@@ -3124,7 +3120,7 @@
           Object.assign(out, coarse(out));
           out.times = null; out.lastDate = null;
         } else if (String(out.method || "13") !== String(local.method || "13")) {
-          out.lastDate = null; // times of the old method: load them again
+          dropTimes(out); // times of the old method: load them again
         }
         return JSON.stringify(out);
       }
