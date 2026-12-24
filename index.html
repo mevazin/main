@@ -230,7 +230,7 @@
       <label>Started praying regularly (month–year, optional)
         <input id="onboardStartedPraying" type="month" />
       </label>
-      <p class="status" id="onboardHint" style="text-align:left;margin-top:10px"></p>
+      <p class="status" id="onboardHint" role="alert" style="text-align:left;margin-top:10px"></p>
       <div class="sheet-actions">
         <button type="button" class="ghost" id="onboardSkipBtn">Later</button>
         <button type="submit" class="primary">Start logging</button>
@@ -423,7 +423,7 @@
       "Signed out. Your account could not be reached, so the records stay on this device.": "Çıkış yapıldı. Hesabına ulaşılamadı, bu yüzden kayıtlar bu cihazda kaldı.",
       "Not signed in. The records on this device were not changed.": "Giriş yapılmadı. Bu cihazdaki kayıtlar değişmedi.",
       "This device has records made without signing in. Add them to this account? If they belong to someone else, choose Cancel: you will be signed out and nothing is mixed.": "Bu cihazda giriş yapmadan tutulmuş kayıtlar var. Bu hesaba eklensin mi? Başkasına aitse İptal'i seç: çıkış yapılır ve hiçbir şey karışmaz.",
-      "Write the month you started praying as year-month, e.g. 2015-03.": "Namaza başladığın ayı yıl-ay olarak yaz, ör. 2015-03.",
+      "Write the month you started praying as year-month, e.g. 2015-03; it can’t be in the future.": "Namaza başladığın ayı yıl-ay olarak yaz, ör. 2015-03; gelecekte bir ay olamaz.",
       "Without login, data stays on this device. Sign in to sync it to your account across devices.": "Giriş yapmazsan veriler bu cihazda kalır. Tüm cihazlarında aynı olması için giriş yap.",
       "Sign in with Google": "Google ile giriş yap",
       "Sign out": "Çıkış yap",
@@ -569,7 +569,7 @@
       "{0} rakats each": "{0} rekât",
       "Pending: <strong>{0} rakats</strong> (~{1} days). Register adds to made-up (orange) and pays oldest red debt first.": "Bekleyen: <strong>{0} rekât</strong> (~{1} gün). Kaydedince turuncuya eklenir ve önce en eski borç azalır.",
       "Enter birthday or an accountability start date.": "Doğum tarihini ya da mükellefiyet gününü gir.",
-      "Restart tracking will reset the on-time (green) and made-up (orange) rakat counters to 0 and restart tracking from today. Days since the last start will count as already prayed. Historical debt stays. Continue?": "Takibi yeniden başlatırsan vaktinde (yeşil) ve kaza (turuncu) sayaçları sıfırlanır ve takip bugünden başlar. Son başlangıçtan bu yana geçen günler kılınmış sayılır. Eski borç kalır. Devam edilsin mi?",
+      "Restart tracking will reset the ticked salah counters (on time and late) to 0 and restart tracking from today. Days since the last start will count as already prayed. The qada you registered and the historical debt stay. Continue?": "Takibi yeniden başlatırsan işaretlediğin namazların sayaçları (vaktinde ve geç) sıfırlanır ve takip bugünden başlar. Son başlangıçtan bu yana geçen günler kılınmış sayılır. Kaydettiğin kaza ve eski borç kalır. Devam edilsin mi?",
       "Nothing to register — tap prayers first (e.g. 1× each = 20 rakats / one day).": "Kaydedilecek bir şey yok: önce namazlara dokun (her birine 1× = 20 rekât / bir gün).",
       "Registered <strong>{0} rakats</strong> into made-up (orange). Red debt reduced. Counters cleared.": "<strong>{0} rekât</strong> kaza olarak kaydedildi (turuncu). Kırmızı borç azaldı, seçim temizlendi.",
       "No archived salah yet": "Arşivde henüz namaz yok",
@@ -1136,7 +1136,7 @@
         document.getElementById("tab-" + n).setAttribute("aria-current", n === name ? "page" : "false");
         document.getElementById("panel-" + n).classList.toggle("active", n === name);
       });
-      document.body.classList.remove("phase-work", "phase-rest");
+      tintPhase();
       if (name === "tabata") fillFocus();
       if (name === "prayers") syncPrayerUI();
       if (name === "ledger") { delete document.getElementById("panel-ledger").dataset.editing; syncLedgerUI(); }
@@ -1198,14 +1198,18 @@
       } catch (_) {}
       try { if (navigator.vibrate) navigator.vibrate(high ? 200 : 100); } catch (_) {}
     }
+    /** The work and rest colours belong to the Tabata tab only. */
+    function tintPhase() {
+      const on = document.getElementById("panel-tabata").classList.contains("active");
+      document.body.classList.toggle("phase-work", on && phase === "work");
+      document.body.classList.toggle("phase-rest", on && phase === "rest");
+    }
     function setPhase(p, secs) {
       phase = p;
       remaining = secs;
       phaseEl.className = "phase " + (p === "prep" ? "ready" : p);
       phaseEl.textContent = tr(p === "prep" ? "Get ready" : p === "work" ? "Work" : p === "rest" ? "Rest" : p === "done" ? "Done" : "Ready");
-      document.body.classList.remove("phase-work", "phase-rest");
-      if (p === "work") document.body.classList.add("phase-work");
-      if (p === "rest") document.body.classList.add("phase-rest");
+      tintPhase();
       clockEl.textContent = fmt(secs);
       metaEl.textContent = focusLabel() + tr("Round {0} / {1}", round, totalRounds);
     }
@@ -1334,7 +1338,9 @@
     }
 
     /** The old times were for another place or method: never show or use them under the new one. */
+    let retime = false;
     function dropTimes(s) {
+      retime = true; // today's salah already in the list get the new times too
       s.times = null;
       s.lastDate = null;
       prayerListEl.replaceChildren();
@@ -1432,6 +1438,13 @@
       if (due.includes("Isha")) due.push("Witr");
       let items = load();
       let changed = false;
+      if (retime) {
+        retime = false;
+        for (const it of items) {
+          const time = it.kind === "prayer" && it.date === date && s.times[it.prayer === "Witr" ? "Isha" : it.prayer];
+          if (time && it.time !== time) { it.time = time; changed = true; }
+        }
+      }
       // remove completed prayer todos (checked off = gone)
       const filtered = items.filter(it => !(it.kind === "prayer" && it.done));
       if (filtered.length !== items.length) changed = true;
@@ -1595,6 +1608,15 @@
       }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
     }
 
+    // Places saved before 25/12/2026 were exact: keep about 1 km, which is enough for prayer times.
+    function coarse(p) {
+      if (p.lat == null || p.lon == null || (p.lat === ISTANBUL.lat && p.lon === ISTANBUL.lon)) return { lat: p.lat ?? null, lon: p.lon ?? null };
+      return { lat: Math.round(p.lat * 100) / 100, lon: Math.round(p.lon * 100) / 100 };
+    }
+    (function roundOldPlace() {
+      const s = loadPrayerSettings(), c = coarse(s);
+      if (c.lat !== s.lat || c.lon !== s.lon) savePrayerSettings(Object.assign(s, c));
+    })();
     document.getElementById("locateBtn").onclick = locate;
     document.getElementById("istanbulBtn").onclick = () => {
       noteFirstUse();
@@ -1803,7 +1825,7 @@
     function parseStartedPraying(s) {
       if (!s || !/^\d{4}-\d{2}$/.test(s)) return null;
       const [y, m] = s.split("-").map(Number);
-      if (!y || m < 1 || m > 12) return null;
+      if (!y || m < 1 || m > 12 || s > todayISO().slice(0, 7)) return null;
       return new Date(y, m - 1, 1);
     }
     /**
@@ -2009,7 +2031,7 @@
       L.pubertyAge = (Number.isFinite(ageRaw) && ageRaw > 0) ? ageRaw : 15;
       L.startedPraying = document.getElementById("startedPraying").value || "";
       if (L.startedPraying && !parseStartedPraying(L.startedPraying)) {
-        ledgerMsg(tr("Write the month you started praying as year-month, e.g. 2015-03."));
+        ledgerMsg(tr("Write the month you started praying as year-month, e.g. 2015-03; it can’t be in the future."));
         return;
       }
       if (!L.bday && !L.puberty) {
@@ -2024,13 +2046,12 @@
       syncLedgerUI();
     };
     document.getElementById("restartTrackingBtn").onclick = () => {
-      if (!confirm(tr("Restart tracking will reset the on-time (green) and made-up (orange) rakat counters to 0 and restart tracking from today. Days since the last start will count as already prayed. Historical debt stays. Continue?"))) return;
+      if (!confirm(tr("Restart tracking will reset the ticked salah counters (on time and late) to 0 and restart tracking from today. Days since the last start will count as already prayed. The qada you registered and the historical debt stay. Continue?"))) return;
       const L = loadLedger();
       L.onTime = 0;
-      L.makeup = 0;
+      L.makeup = L.qadaRegistered | 0; // qada entered by hand is never lost here
       L.coveredOnTime = 0;
       L.coveredMakeup = 0;
-      L.qadaRegistered = 0;
       L.qadaPending = emptyQadaPending();
       L.trackingStartedAt = todayISO();
       saveLedger(L);
@@ -2088,13 +2109,20 @@
     const VELI_KEY = "todo-app-veli-points-v1";
     const SALAH_SET = new Set([...PRAYER_NAMES, "Witr"]);
     function isBrushId(id) { return id === "brush-am" || id === "brush-pm"; }
+    // Read thousands of times at start-up: parsed again only when the stored text has changed.
+    let veliText = null, veliParsed = null;
     function loadVeli() {
       try {
-        const raw = JSON.parse(localStorage.getItem(VELI_KEY) || "{}");
-        return {
-          total: raw.total|0,
-          awarded: (raw.awarded && typeof raw.awarded === "object") ? raw.awarded : {}
-        };
+        const text = localStorage.getItem(VELI_KEY) || "{}";
+        if (text !== veliText) {
+          const raw = JSON.parse(text);
+          veliParsed = {
+            total: raw.total|0,
+            awarded: (raw.awarded && typeof raw.awarded === "object") ? raw.awarded : {}
+          };
+          veliText = text;
+        }
+        return veliParsed;
       } catch {
         return { total: 0, awarded: {} };
       }
@@ -2279,6 +2307,8 @@
       const seen = new Set();
       const clearedDay = archiveClearedAt() ? isoDateFrom(archiveClearedAt()) : "";
       const nowISO = new Date().toISOString();
+      const byKey = new Map();
+      rows.forEach(r => { if (r) { const k = archiveSemanticKey(r.date || "", r.prayer); if (!byKey.has(k)) byKey.set(k, r); } });
       Object.keys(awarded).forEach(key => {
         const parsed = parseVeliAwardKey(key);
         if (!parsed) return;
@@ -2289,7 +2319,7 @@
         seen.add(sk);
         const status = statusFromVeliAwards(awarded, parsed.date, parsed.prayer);
         if (!status) return;
-        const existing = rows.find(r => r && archiveSemanticKey(r.date || "", r.prayer) === sk);
+        const existing = byKey.get(sk);
         if (existing) {
           const prevRank = ARCHIVE_STATUS_RANK[existing.status] || 0;
           const nextRank = ARCHIVE_STATUS_RANK[status] || 0;
@@ -2719,7 +2749,7 @@
       }
       const startedMonth = document.getElementById("onboardStartedPraying").value;
       if (startedMonth && !parseStartedPraying(startedMonth)) {
-        hint.textContent = tr("Write the month you started praying as year-month, e.g. 2015-03.");
+        hint.textContent = tr("Write the month you started praying as year-month, e.g. 2015-03; it can’t be in the future.");
         return;
       }
       // Only the year is known: use the birthday in that year, never later than today.
@@ -2884,7 +2914,7 @@
       const BASE_KEYS = ["todo-app-prayer-settings-v1", "todo-app-ledger-v1", "kurb-yolu:v1"];
       // Salah counted here since the last save, so a prayer ticked on two devices is counted once.
       const ATTEMPT_KEY = "todo-app-last-save-v1";
-      const DEVICE_KEYS = [BASE_KEY, ATTEMPT_KEY, TIMES_CACHE_KEY, UNSAVED_TICKS_KEY, "todo-app-athan-notified"];
+      const DEVICE_KEYS = ["todo-app-first-use-v1", BASE_KEY, ATTEMPT_KEY, TIMES_CACHE_KEY, UNSAVED_TICKS_KEY, "todo-app-athan-notified"];
 
       const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         auth: {
@@ -2949,7 +2979,7 @@
         const place = b.lat != null && !((s.placeAt || 0) > (b.placeAt || 0)) ? b : s;
         return JSON.stringify({
           method: s.method, autoTodos: s.autoTodos,
-          lat: place.lat ?? null, lon: place.lon ?? null, placeLabel: place.placeLabel || "", placeAt: place.placeAt,
+          ...coarse(place), placeLabel: place.placeLabel || "", placeAt: place.placeAt,
           notify: b.notify ?? s.notify,
         });
       }
@@ -3091,6 +3121,7 @@
         }
         if (local.lat == null && cloud.lat != null) {
           for (const f of ["lat", "lon", "placeLabel", "placeAt"]) out[f] = cloud[f];
+          Object.assign(out, coarse(out));
           out.times = null; out.lastDate = null;
         } else if (String(out.method || "13") !== String(local.method || "13")) {
           out.lastDate = null; // times of the old method: load them again
@@ -3644,6 +3675,7 @@
       }
 
       signInBtn.addEventListener("click", async () => {
+        if (navigator.onLine === false) { setStatus(tr("No connection. Try again when you are online."), "err"); return; }
         setStatus(tr("Opening Google sign-in…"));
         const { error } = await supabase.auth.signInWithOAuth({
           provider: "google",

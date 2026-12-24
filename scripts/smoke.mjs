@@ -296,7 +296,7 @@ console.log("\n=== 4) Archive colors + Ledger + Veli idempotent ===");
   assertIncludes(indexHtml, ".arch-item.late", "archive CSS late");
   assertIncludes(indexHtml, ".arch-item.missed", "archive CSS missed");
   assertIncludes(indexHtml, 'statusColor', "archive status text colored");
-  assertIncludes(indexHtml, "Restart tracking will reset the on-time (green) and made-up (orange)", "restart confirm copy");
+  assertIncludes(indexHtml, "Restart tracking will reset the ticked salah counters (on time and late) to 0", "restart confirm copy");
 
   const L = {
     bday: "2000-01-01",
