@@ -4,7 +4,9 @@ const CACHE = "todo-app-v3";
 const SHELL = ["./", "index.html", "yol.html", "supabase.min.js", "manifest.webmanifest", "privacy.html", "icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}));
+  event.waitUntil(caches.open(CACHE).then((c) =>
+    // One by one: a single missing file must not leave the app without an offline copy.
+    Promise.all(SHELL.map((u) => c.add(u).catch((e) => console.warn("Not cached:", u, e))))));
   self.skipWaiting();
 });
 

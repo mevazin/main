@@ -418,6 +418,10 @@
       return String((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase().startsWith("tr") ? "tr" : "en";
     })();
     const TR = {
+      "Signed out. Your account could not be reached, so the records stay on this device.": "Çıkış yapıldı. Hesabına ulaşılamadı, bu yüzden kayıtlar bu cihazda kaldı.",
+      "Not signed in. The records on this device were not changed.": "Giriş yapılmadı. Bu cihazdaki kayıtlar değişmedi.",
+      "This device has records made without signing in. Add them to this account? If they belong to someone else, choose Cancel: you will be signed out and nothing is mixed.": "Bu cihazda giriş yapmadan tutulmuş kayıtlar var. Bu hesaba eklensin mi? Başkasına aitse Vazgeç'i seç: çıkış yapılır ve hiçbir şey karışmaz.",
+      "Write the month you started praying as year-month, e.g. 2015-03.": "Namaza başladığın ayı yıl-ay olarak yaz, ör. 2015-03.",
       "Without login, data stays on this device. Sign in to sync it to your account across devices.": "Giriş yapmazsan veriler bu cihazda kalır. Tüm cihazlarında aynı olması için giriş yap.",
       "Sign in with Google": "Google ile giriş yap",
       "Sign out": "Çıkış yap",
@@ -1049,19 +1053,27 @@
       if (!m || typeof m.date !== "string" || typeof m.text !== "string") return;
       const id = "yol-" + m.date;
       const items = load();
-      const i = items.findIndex(it => it && it.id === id);
+      // A committed act taken back and committed again gets a new id ("yol-<day>~<time>"),
+      // because the removal of the first one is remembered for the other devices.
+      const i = items.findIndex(it => it && (it.id === id || String(it.id || "").startsWith(id + "~")));
+      const removed = loadDeleted();
+      const removedKeys = Object.keys(removed).filter(k => k === "todo:" + id || k.startsWith("todo:" + id + "~"));
       let changed = false;
       if (m.commit) {
         const text = m.text.slice(0, 300);
         if (i < 0) {
-          if (loadDeleted()["todo:" + id]) return;
-          items.unshift({ text, done: !!m.done, id });
+          if (removedKeys.some(k => !removed["uncommit:" + k])) return; // deleted by hand: stays deleted
+          items.unshift({ text, done: !!m.done, id: removedKeys.length ? id + "~" + Date.now() : id });
           changed = true;
         } else {
           if (items[i].text !== text) { items[i].text = text; changed = true; }
           if (m.done && !items[i].done) { items[i].done = true; items[i].at = Date.now(); changed = true; }
         }
       } else if (i >= 0 && !items[i].done) {
+        recordDeleted(items[i]);
+        const map = loadDeleted();
+        map["uncommit:" + todoFocusKey(items[i])] = new Date().toISOString();
+        localStorage.setItem(DELETED_KEY, JSON.stringify(map));
         items.splice(i, 1);
         changed = true;
       }
@@ -1273,10 +1285,10 @@
       const rows = PRAYER_NAMES.map(name => {
         const cls = name === next ? "prayer-row next" : "prayer-row";
         const tag = name === next ? tr(" · next") : "";
-        return '<div class="' + cls + '"><span class="name">' + prayerName(name) + tag + '</span><span class="time">' + times[name] + '</span></div>';
+        return '<div class="' + cls + '"><span class="name">' + prayerName(name) + tag + '</span><span class="time">' + escHtml(times[name]) + '</span></div>';
       });
       if (times.Sunrise) {
-        rows.splice(1, 0, '<div class="prayer-row"><span class="name" style="color:var(--muted)">' + tr("Sunrise · Fajr ends") + '</span><span class="time" style="color:var(--muted)">' + times.Sunrise + '</span></div>');
+        rows.splice(1, 0, '<div class="prayer-row"><span class="name" style="color:var(--muted)">' + tr("Sunrise · Fajr ends") + '</span><span class="time" style="color:var(--muted)">' + escHtml(times.Sunrise) + '</span></div>');
       }
       prayerListEl.innerHTML = rows.join("");
     }
@@ -1880,6 +1892,10 @@
       const ageRaw = Number(document.getElementById("pubertyAge").value);
       L.pubertyAge = (Number.isFinite(ageRaw) && ageRaw > 0) ? ageRaw : 15;
       L.startedPraying = document.getElementById("startedPraying").value || "";
+      if (L.startedPraying && !parseStartedPraying(L.startedPraying)) {
+        document.getElementById("ledgerHint").textContent = tr("Write the month you started praying as year-month, e.g. 2015-03.");
+        return;
+      }
       if (!L.bday && !L.puberty) {
         document.getElementById("ledgerHint").textContent = tr("Enter birthday or an accountability start date.");
         return;
@@ -2567,6 +2583,11 @@
         hint.textContent = tr("Enter the year puberty started (at least 7 years after your birth year, not in the future).");
         return;
       }
+      const startedMonth = document.getElementById("onboardStartedPraying").value;
+      if (startedMonth && !parseStartedPraying(startedMonth)) {
+        hint.textContent = tr("Write the month you started praying as year-month, e.g. 2015-03.");
+        return;
+      }
       // Only the year is known: use the birthday in that year, never later than today.
       let puberty = year + bday.slice(4);
       const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
@@ -2613,6 +2634,8 @@
       const old = localStorage.getItem("todo-app-v2") || localStorage.getItem("todo-app-v1");
       if (old) localStorage.setItem(KEY, old);
     }
+    localStorage.removeItem("todo-app-v2");
+    localStorage.removeItem("todo-app-v1");
 
     // ---- Fast path: inject from cache THEN paint (no network) ----
     const __t0 = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
@@ -2745,6 +2768,7 @@
       let applyingCloud = false;
       let saveTimer = null;
       let unsaved = false;
+      let lastAttempt = null; // {id, keys, ticks} of the last save sent
       let lastCloudUpdatedAt = null;
       // What the cloud row held when this device last pulled or pushed it: the common
       // ancestor for three-way merges, so a change made on another device is kept
@@ -2819,7 +2843,7 @@
         } catch (_) { return false; }
       }
 
-      function mergeKurb(localRaw, cloudRaw, wipedAt) {
+      function mergeKurb(localRaw, cloudRaw, wipedAt, baseRaw) {
         const p = (raw) => { try { const o = typeof raw === "string" ? JSON.parse(raw) : raw; return o && typeof o === "object" ? o : null; } catch (_) { return null; } };
         // Anything written before the notebook was wiped (on any device) is gone for good.
         const alive = (o) => {
@@ -2835,10 +2859,12 @@
         if (!local && !cloud) return hadLocal && wipedAt ? "" : null;
         if (!local) return cloud ? JSON.stringify(cloud) : null;
         if (!cloud) return wipedAt ? JSON.stringify(local) : null;
+        const base = alive(p(baseRaw)) || {};
         const newer = (a, b) => ((b && (b.updatedAt || 0)) > ((a && a.updatedAt) || 0) ? b : a) || b || a;
+        const part = (b, l, c) => mergeParts(b, l, c, ((c && c.updatedAt) || 0) > ((l && l.updatedAt) || 0));
         const out = Object.assign({}, cloud, local);
-        out.profile = newer(local.profile, cloud.profile);
-        out.progress = mergeKurbProgress(local.progress, cloud.progress);
+        out.profile = part(base.profile, local.profile, cloud.profile);
+        out.progress = part(base.progress, local.progress, cloud.progress);
         const days = Object.assign({}, cloud.days || {});
         for (const [d, v] of Object.entries(local.days || {})) days[d] = newer(v, days[d]);
         const lt = local.today, ct = cloud.today;
@@ -2846,21 +2872,33 @@
           const [older, cur] = lt.date > ct.date ? [ct, lt] : [lt, ct];
           days[older.date] = newer(days[older.date], older);
           out.today = cur;
-        } else out.today = newer(lt, ct);
+        } else {
+          const bt = base.today && lt && base.today.date === lt.date ? base.today : undefined;
+          out.today = part(bt, lt, ct);
+        }
         if (out.today && out.today.date) delete days[out.today.date];
         out.days = days;
         return JSON.stringify(out);
       }
 
-      /** Lessons studied, practised and books from both devices are kept; the newer copy wins per entry. */
-      function mergeKurbProgress(a, b) {
-        if (!a || !b) return a || b;
-        const [older, newest] = (b.updatedAt || 0) > (a.updatedAt || 0) ? [a, b] : [b, a];
-        const out = Object.assign({}, older, newest);
-        for (const f of ["studied", "books", "lastOffered", "recallN"]) {
-          if (older[f] && newest[f] && typeof older[f] === "object") out[f] = Object.assign({}, older[f], newest[f]);
+      /**
+       * Three-way merge, entry by entry: what only one device changed since the last sync is kept
+       * (also a removal); where both changed the same entry, the notebook saved last wins.
+       */
+      function mergeParts(base, local, cloud, cloudIsNewer) {
+        const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+        const plain = (x) => x && typeof x === "object" && !Array.isArray(x);
+        if (same(local, cloud) || same(cloud, base)) return local;
+        if (same(local, base)) return cloud;
+        if (plain(local) && plain(cloud)) {
+          const out = {};
+          for (const f of new Set([...Object.keys(cloud), ...Object.keys(local)])) {
+            const v = mergeParts(plain(base) ? base[f] : undefined, local[f], cloud[f], cloudIsNewer);
+            if (v !== undefined) out[f] = v;
+          }
+          return out;
         }
-        return out;
+        return cloudIsNewer ? cloud : local;
       }
 
       /** Three-way merge of the ledger: each device's counter increments are added up. */
@@ -2997,7 +3035,7 @@
             }
             // Kurb Yolu: newer profile and progress win; days are merged, newer edit per day.
             if (k === KURB_KEY) {
-              const merged = mergeKurb(localStorage.getItem(k), val, kurbWiped);
+              const merged = mergeKurb(localStorage.getItem(k), val, kurbWiped, base && base[k]);
               if (merged === "") localStorage.removeItem(k);
               else if (merged != null) localStorage.setItem(k, merged);
               continue;
@@ -3124,6 +3162,8 @@
       async function saveCloudIfUnchanged(userId, blob, expectedUpdatedAt) {
         if (!expectedUpdatedAt) { await upsertCloud(userId, blob); return true; }
         const ticks = Object.keys(parseDoneMapJson(localStorage.getItem(UNSAVED_TICKS_KEY)));
+        blob.saveId = Math.random().toString(36).slice(2);
+        lastAttempt = { id: blob.saveId, keys: blob.keys, ticks };
         const payload = { data: blob, updated_at: new Date().toISOString() };
         const { data, error } = await supabase
           .from("app_state")
@@ -3148,6 +3188,8 @@
 
       async function upsertCloud(userId, blob) {
         const ticks = Object.keys(parseDoneMapJson(localStorage.getItem(UNSAVED_TICKS_KEY)));
+        blob.saveId = Math.random().toString(36).slice(2);
+        lastAttempt = { id: blob.saveId, keys: blob.keys, ticks };
         const payload = {
           user_id: userId,
           app_id: APP_ID,
@@ -3187,7 +3229,14 @@
         if (!row || !cloudHasData(row.data)) return false;
         if (row.updated_at && row.updated_at === lastCloudUpdatedAt) return false;
         lastCloudUpdatedAt = row.updated_at;
-        const applied = applyCloudBlob(row.data, lastSyncedKeys);
+        // Our own save whose answer got lost: it is already in the account, nothing to add up again.
+        if (lastAttempt && row.data.saveId === lastAttempt.id) {
+          rememberSynced(userId, lastAttempt.keys);
+          forgetTicks(lastAttempt.ticks);
+          lastAttempt = null;
+          return false;
+        }
+        const applied = applyCloudBlob(row.data, lastSyncedKeys || storedBase(userId));
         rememberSynced(userId, row.data.keys);
         return applied;
       }
@@ -3216,6 +3265,13 @@
         notified = new Set();
       }
 
+      /** Anything a person entered or ticked here, not what the app adds by itself. */
+      function hasOwnRecords() {
+        const L = loadLedger();
+        return load().some(it => it && !it.kind) || !!(L.bday || L.puberty || L.onTime || L.makeup) ||
+          loadArchive().some(r => r && r.status !== "missed") || !!localStorage.getItem(KURB_KEY);
+      }
+
       async function onSignedIn(user) {
         if (signedInRunning) return;
         signedInRunning = true;
@@ -3230,13 +3286,13 @@
           lastCloudUpdatedAt = null;
           refreshAppUI();
         }
-        _setItem(OWNER_KEY, user.id);
         // Local list already painted; cloud is background-only. Never clear UI while waiting.
         setStatus(tr("Syncing with your account…"));
         try {
           const row = await fetchCloudRow(user.id);
           if (!currentUser || currentUser.id !== user.id) return; // signed out meanwhile
           if (!row || !cloudHasData(row.data)) {
+            _setItem(OWNER_KEY, user.id);
             // Ensure auto todos exist in local before first upload
             try {
               if (typeof window.injectDueTodosFromCache === "function") window.injectDueTodosFromCache();
@@ -3249,6 +3305,14 @@
               setStatus(tr("Signed in — nothing to sync yet"), "ok");
             }
           } else {
+            // Records made here without signing in may be someone else's: ask before mixing them in.
+            if (!owner && hasOwnRecords() && !confirm(tr("This device has records made without signing in. Add them to this account? If they belong to someone else, choose Cancel: you will be signed out and nothing is mixed."))) {
+              await supabase.auth.signOut({ scope: "local" });
+              onSignedOut();
+              setStatus(tr("Not signed in. The records on this device were not changed."), "ok");
+              return;
+            }
+            _setItem(OWNER_KEY, user.id);
             lastCloudUpdatedAt = row.updated_at;
             const applied = !!applyCloudBlob(row.data, lastSyncedKeys || storedBase(user.id));
             rememberSynced(user.id, row.data.keys);
@@ -3264,7 +3328,10 @@
             : tr("Cloud sync error: {0}", msg), "err");
         } finally {
           // syncReady first so inject→save schedules a real cloud push (empty cloud [] must not stick)
-          syncReady = !!currentUser;
+          // If the first look at the account failed, nothing is saved until it succeeds (tried again
+          // when the connection or the app comes back), so the question above can't be skipped.
+          syncReady = !!currentUser && localStorage.getItem(OWNER_KEY) === currentUser.id;
+          if (currentUser && !syncReady) cloudPullScheduledFor = null;
           if (currentUser) try {
             if (typeof window.injectDueTodosFromCache === "function") window.injectDueTodosFromCache();
           } catch (_) {}
@@ -3345,7 +3412,7 @@
           // The first sync may still be running: let it finish, then save.
           if (currentUser && !syncReady) await signedInMutex;
           clearTimeout(saveTimer);
-          if (currentUser) await pushLocalToCloud();
+          if (currentUser && syncReady) await pushLocalToCloud();
         } catch (e) {
           console.warn("Final save failed:", e);
           if (!confirm(tr("Your latest changes could not be saved to your account. Sign out anyway? They will be removed from this device."))) {
@@ -3355,7 +3422,12 @@
         }
         const { error } = await supabase.auth.signOut({ scope: "local" }); // this device only
         if (error) { setStatus(error.message || tr("Sign out failed"), "err"); return; }
+        const saved = syncReady;
         onSignedOut();
+        if (!saved) { // never reached the account: this device holds the only copy
+          setStatus(tr("Signed out. Your account could not be reached, so the records stay on this device."), "ok");
+          return;
+        }
         // Leave nothing behind for the next person who signs in on this device.
         clearLocalAppData();
         _removeItem(OWNER_KEY);
@@ -3384,15 +3456,22 @@
       });
 
       // A save that failed without a connection is tried again when it returns.
-      window.addEventListener("online", () => scheduleCloudSave());
+      window.addEventListener("online", () => {
+        if (currentUser && !syncReady) scheduleCloudPull(currentUser);
+        else scheduleCloudSave();
+      });
 
-      // Pick up changes from other devices when the app comes back to the foreground.
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState !== "visible" || !currentUser || !syncReady) return;
+      // Pick up changes from other devices when the app comes back to the foreground,
+      // and every few minutes while it stays open on a screen.
+      function refreshFromAccount() {
+        if (document.visibilityState !== "visible" || !currentUser) return;
+        if (!syncReady) { scheduleCloudPull(currentUser); return; }
         pullAndMerge(currentUser.id)
           .then((applied) => { if (applied || unsaved) scheduleCloudSave(); })
-          .catch((e) => console.warn("Foreground pull failed:", e));
-      });
+          .catch((e) => console.warn("Refresh from account failed:", e));
+      }
+      document.addEventListener("visibilitychange", refreshFromAccount);
+      setInterval(refreshFromAccount, 5 * 60 * 1000);
 
       // Never await DB inside this callback (supabase-js auth lock deadlock).
       supabase.auth.onAuthStateChange((event, session) => {
@@ -3403,8 +3482,9 @@
           cloudPullScheduledFor = null;
           onSignedOut();
         } else if (session?.user) {
-          currentUser = session.user;
-          updateAuthUI();
+          // Started offline with an expired session: the refresh is the first sign of the user.
+          if (cloudPullScheduledFor !== session.user.id) scheduleCloudPull(session.user);
+          else { currentUser = session.user; updateAuthUI(); }
         } else if (!session) {
           cloudPullScheduledFor = null;
           onSignedOut();
