@@ -54,7 +54,7 @@ import {
 } from "./todo-logic.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const root = path.join(__dirname, "..", "app");
+const root = path.join(__dirname, "..");
 const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
 
 let passed = 0;
@@ -437,7 +437,7 @@ console.log("\n=== 5) Auth/cloud: empty wipe blocked; done merge; open items sur
   const stripped = stripDoneIdsForOpenItems({ [DATE]: ["Dhuhr", "Asr"] }, open.prayer);
   assert(!stripped[DATE].includes("Dhuhr") && stripped[DATE].includes("Asr"), "strip removes only open ids");
 
-  assertIncludes(indexHtml, "cloudItems.length === 0 && localItems.length > 0", "index guards empty-cloud todo wipe");
+  assertIncludes(indexHtml, "so only todos that were really deleted leave the list", "index merges todos as a union (behaviour: app-sim)");
   assertIncludes(indexHtml, "todo-app-veli-points-v1", "veli in sync keys / merge path");
   assertIncludes(indexHtml, "local first paint", "local-first paint comment/log present");
   assert(
@@ -544,8 +544,8 @@ console.log("\n=== 6) Archive always on check-off/miss; Veli→archive backfill 
   // index.html wiring: check-off calls archivePrayer; boot backfills archive from veli
   assertIncludes(indexHtml, "backfillArchiveFromVeli", "index has archive←veli backfill");
   assertIncludes(indexHtml, "upsertArchiveRow", "index upserts archive by date+prayer");
-  assertIncludes(indexHtml, "archivePrayer(items[i], st)", "salah check-off still calls archivePrayer");
-  assertIncludes(indexHtml, 'archivePrayer({\n              prayer: items[i].habitId', "habit check-off calls archivePrayer");
+  assertIncludes(indexHtml, "archivePrayer(items[i], st, doneAt)", "salah check-off still calls archivePrayer");
+  assertIncludes(indexHtml, 'archivePrayer({\n          prayer: items[i].habitId', "habit check-off calls archivePrayer");
   // Soft miss archives too
   assertIncludes(indexHtml, 'archivePrayer({ prayer: it.prayer, text: it.text, time: it.time, date }, "missed")', "soft miss creates archive");
 

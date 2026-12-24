@@ -1,0 +1,15 @@
+{
+  "name": "Todo",
+  "short_name": "Todo",
+  "description": "Basit yapılacaklar listesi; bu cihazda saklanır, çevrimdışı çalışır.",
+  "id": "./todo-gpt.html",
+  "start_url": "./todo-gpt.html",
+  "scope": "./todo-gpt.html",
+  "display": "standalone",
+  "background_color": "#151514",
+  "theme_color": "#151514",
+  "icons": [
+    { "src": "todo-gpt-icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "todo-gpt-icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -566,6 +566,7 @@ export function completionStatusPure(prayer, date, completedAt, times) {
 /** Union of two todo lists by stable key minus deleted keys; local wins. Mirrors index.html. */
 export function mergeTodoLists(localItems, cloudItems, deleted = {}) {
   const localKeys = new Set((localItems || []).map(todoFocusKey));
+  const cloudByKey = new Map((cloudItems || []).filter(Boolean).map((it) => [todoFocusKey(it), it]));
   const cloudOnly = (cloudItems || []).filter((it) => it && !localKeys.has(todoFocusKey(it)));
   const out = [];
   const seen = new Set();
@@ -574,14 +575,18 @@ export function mergeTodoLists(localItems, cloudItems, deleted = {}) {
     const k = todoFocusKey(it);
     if (seen.has(k) || deleted[k]) continue;
     seen.add(k);
-    out.push(it);
+    const other = cloudByKey.get(k);
+    out.push(other && (other.at || 0) > (it.at || 0) ? other : it);
   }
   return out;
 }
 
 /** Three-way ledger merge: counter increments from both devices add up. Mirrors index.html. */
 export function mergeLedger3(base, local, cloud) {
-  const out = { ...cloud, ...local };
+  const out = { ...cloud };
+  for (const f of Object.keys(local)) {
+    if (!(f in cloud) || JSON.stringify(local[f]) !== JSON.stringify(base[f])) out[f] = local[f];
+  }
   for (const f of ["onTime", "makeup", "qadaRegistered"]) {
     out[f] = Math.max(0, (cloud[f] | 0) + (local[f] | 0) - (base[f] | 0));
   }

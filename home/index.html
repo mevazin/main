@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="tr" data-palette="sand" data-app="mevazin">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>mevazin</title>
+<meta name="description" content="mevazin: hayatın her alanında denge için bilgi, araç ve topluluklar.">
+<meta name="theme-color" content="#8a5a2b">
+<link rel="icon" href="../icons/icon-192.png">
+<script>
+  try { const t = JSON.parse(localStorage.getItem("mevazin-theme")); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+        const p = JSON.parse(localStorage.getItem("mevazin-palette")); if (p) document.documentElement.dataset.palette = p;
+        const l = JSON.parse(localStorage.getItem("mevazin-lang")); if (l === "en") document.documentElement.lang = "en"; } catch (e) {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Amiri:wght@400&display=swap">
+<style>
+  /* BRAND v1 tokens (16/10/2026) */
+  :root, :root[data-palette="sand"]{ --acc-l:#8a5a2b; --accs-l:#f7eee3; --acc-d:#e2b07c; --accs-d:#35271a; }
+  :root[data-palette="sea"]      { --acc-l:#0e7a78; --accs-l:#ddf4f2; --acc-d:#46d3ca; --accs-d:#0f302e; }
+  :root[data-palette="sky"]      { --acc-l:#1474a0; --accs-l:#e1f0f7; --acc-d:#62c3ec; --accs-d:#0f2b38; }
+  :root[data-palette="navy"]     { --acc-l:#1f3f8f; --accs-l:#e6ebf6; --acc-d:#86a6f2; --accs-d:#16213d; }
+  :root[data-palette="ocean"]    { --acc-l:#1a64b8; --accs-l:#e3eefa; --acc-d:#5fa8f0; --accs-d:#10263d; }
+  :root[data-palette="forest"]   { --acc-l:#2d6a3e; --accs-l:#e5f1e8; --acc-d:#6cc788; --accs-d:#14291a; }
+  :root[data-palette="flamingo"] { --acc-l:#c03a6b; --accs-l:#fbe7ef; --acc-d:#f28bb0; --accs-d:#3a1626; }
+  :root[data-palette="salmon"]   { --acc-l:#b0503a; --accs-l:#fbeae5; --acc-d:#f59b84; --accs-d:#3a1d16; }
+  :root[data-palette="fuchsia"]  { --acc-l:#a3177f; --accs-l:#f8e4f2; --acc-d:#e57ad0; --accs-d:#361431; }
+  :root{
+    --plane:#f5f5f5; --card:#ffffff; --ink:#0a0a0a; --ink-2:#4a4a4a; --ink-muted:#737373;
+    --ring:rgba(0,0,0,0.10); --grid:#e5e5e5; --accent:var(--acc-l); --accent-soft:var(--accs-l);
+    --display:"Sora", system-ui, sans-serif; --body:"IBM Plex Sans", system-ui, sans-serif; --mono:"IBM Plex Mono", ui-monospace, monospace;
+    --arabic:"Amiri", "Noto Naskh Arabic", serif;
+    --r-md:10px; --r-xl:16px; color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+    --plane:#0a0a0a; --card:#1a1a1a; --ink:#f5f5f5; --ink-2:#c4c4c4; --ink-muted:#8a8a8a;
+    --ring:rgba(255,255,255,0.12); --grid:#2b2b2b; --accent:var(--acc-d); --accent-soft:var(--accs-d); color-scheme:dark; } }
+  :root[data-theme="dark"]{
+    --plane:#0a0a0a; --card:#1a1a1a; --ink:#f5f5f5; --ink-2:#c4c4c4; --ink-muted:#8a8a8a;
+    --ring:rgba(255,255,255,0.12); --grid:#2b2b2b; --accent:var(--acc-d); --accent-soft:var(--accs-d); color-scheme:dark; }
+
+  *{box-sizing:border-box;}
+  [hidden]{display:none !important;}
+  html{scroll-behavior:smooth; scroll-padding-top:96px;}
+  @media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto;} }
+  body{background:var(--plane); color:var(--ink); font-family:var(--body); margin:0; font-size:15px; line-height:1.55;
+    padding-block:28px 48px; padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px));}
+  body::before{content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top,0px); z-index:30; background:var(--plane);}
+  .wrap{max-width:1120px; margin:0 auto; display:flex; flex-direction:column; gap:40px;}
+  h1,h2,h3{font-family:var(--display); text-wrap:balance; margin:0; letter-spacing:-0.02em;}
+  a{color:var(--accent);}
+  a:focus-visible, button:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+  .lbl{font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-muted);}
+  .mono{font-family:var(--mono);}
+
+  /* App bar */
+  .appbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:var(--plane); padding:12px 18px; margin-top:-28px; isolation:isolate;
+    box-shadow:-12px 0 0 var(--plane), 12px 0 0 var(--plane); display:flex; align-items:center; gap:16px; flex-wrap:wrap;}
+  .appbar::before{content:""; position:absolute; inset:0; z-index:-1; background:var(--card); border:1px solid var(--ring); border-top:0;
+    border-radius:0 0 var(--r-xl) var(--r-xl); box-shadow:0 6px 18px -12px rgba(0,0,0,.45); pointer-events:none;}
+  .ab-id{display:flex; align-items:center; gap:12px; min-width:0; text-decoration:none; color:inherit;}
+  .mark{width:32px; height:32px; border-radius:9px; background:var(--accent); color:var(--card); display:grid; place-items:center;
+    font-family:var(--display); font-weight:700; font-size:17px; flex:none;}
+  .ab-text{display:flex; flex-direction:column; min-width:0;}
+  .ab-text b{font-family:var(--display); font-size:20px; letter-spacing:-0.02em; line-height:1.15;}
+  .ab-text span{font-size:12.5px; color:var(--ink-2);}
+  .ab-nav{display:flex; gap:2px; margin-left:auto; flex-wrap:wrap;}
+  .ab-nav a{font-size:13px; font-weight:600; color:var(--ink-2); text-decoration:none; padding:5px 11px; border-radius:7px;}
+  .ab-nav a:hover{color:var(--accent); background:var(--accent-soft);}
+  .ctl{display:flex; flex-direction:column; gap:6px; flex:none;}
+  .theme{position:relative; display:inline-flex; background:var(--card); border:1px solid var(--ring); border-radius:999px; padding:3px; flex:none;}
+  .theme button{position:relative; z-index:1; width:30px; height:24px; border:0; background:none; color:var(--ink-muted); border-radius:999px; cursor:pointer;
+    display:grid; place-items:center; font:600 11px var(--body);}
+  .theme button[aria-checked="true"]{color:var(--card);}
+  .theme .thumb{position:absolute; top:3px; left:3px; width:30px; height:24px; border-radius:999px; background:var(--accent); transition:transform .18s ease;}
+  .theme.lang{align-self:flex-start;}
+  @media (prefers-reduced-motion:reduce){.theme .thumb{transition:none}}
+
+  /* Hero */
+  .hero{display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:40px; align-items:center; padding-block:28px 12px;}
+  .hero h1{font-size:clamp(34px, 5.4vw, 60px); font-weight:700; line-height:1.04;}
+  .hero h1 em{font-style:normal; color:var(--accent);}
+  .hero p{font-size:17px; color:var(--ink-2); max-width:56ch; margin:16px 0 0;}
+  .ety{display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-top:20px; font-size:13px; color:var(--ink-muted);}
+  .ety .ar{font-family:var(--arabic); font-size:28px; color:var(--ink); line-height:1;}
+  .cta{display:flex; gap:10px; flex-wrap:wrap; margin-top:24px;}
+  .btn{display:inline-flex; align-items:center; gap:8px; font:600 14px var(--body); padding:10px 16px; border-radius:999px; text-decoration:none;
+    border:1px solid var(--ring); color:var(--ink); background:var(--card);}
+  .btn.pri{background:var(--accent); color:var(--card); border-color:transparent;}
+  .btn:hover{border-color:var(--accent);}
+  .scale{width:100%; max-width:420px; justify-self:center; aspect-ratio:1/0.82; color:var(--ink);}
+  .scale .beam{transform-origin:200px 92px; animation:sway 7s ease-in-out infinite;}
+  .scale .pan-l{animation:counter 7s ease-in-out infinite; transform-origin:92px 92px;}
+  .scale .pan-r{animation:counter 7s ease-in-out infinite; transform-origin:308px 92px;}
+  @keyframes sway{0%,100%{transform:rotate(-4deg)} 50%{transform:rotate(4deg)}}
+  @keyframes counter{0%,100%{transform:rotate(4deg)} 50%{transform:rotate(-4deg)}}
+  @media (prefers-reduced-motion:reduce){ .scale .beam, .scale .pan-l, .scale .pan-r{animation:none} }
+
+  /* Sections */
+  section > header{display:flex; flex-direction:column; gap:6px; margin-bottom:16px;}
+  section > header h2{font-size:26px; font-weight:700;}
+  section > header p{margin:0; color:var(--ink-2); max-width:62ch;}
+  .aspects{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:16px;}
+  .aspect{background:var(--card); border:1px solid var(--ring); border-radius:var(--r-xl); padding:22px; display:flex; flex-direction:column; gap:10px; min-width:0;}
+  .aspect .no{font-family:var(--mono); font-size:12px; color:var(--accent);}
+  .aspect h3{font-size:20px; font-weight:700;}
+  .aspect h3 small{display:block; font-family:var(--mono); font-size:12px; font-weight:400; color:var(--ink-muted); letter-spacing:0; margin-top:4px;}
+  .aspect p{margin:0; color:var(--ink-2);}
+  .aspect .state{margin-top:auto; font-size:12.5px; color:var(--ink-muted);}
+  .aspect.live{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft);}
+  .aspect.live .state{color:var(--accent); font-weight:600;}
+
+  .feature{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0; background:var(--card); border:1px solid var(--ring); border-radius:var(--r-xl); overflow:hidden;}
+  .feature .txt{padding:28px; display:flex; flex-direction:column; gap:12px; min-width:0;}
+  .feature h3{font-size:24px; font-weight:700;}
+  .feature p{margin:0; color:var(--ink-2);}
+  .feature ul{margin:0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:6px;}
+  .feature li{font-size:12.5px; padding:3px 10px; border-radius:999px; background:var(--plane); color:var(--ink-2);}
+  .feature .viz{background:var(--accent-soft); display:grid; place-items:center; padding:24px; min-height:240px;}
+  .flow{width:100%; max-width:380px;}
+  .flow .dot{fill:var(--accent);}
+  .flow .box{fill:var(--card); stroke:var(--accent); stroke-width:1.5;}
+  .flow text{font:600 12px var(--body); fill:var(--ink);}
+  .flow .sub{font:400 10.5px var(--body); fill:var(--ink-muted);}
+  .flow .line{stroke:var(--accent); stroke-width:1.5; stroke-dasharray:3 4; fill:none; opacity:.6;}
+
+  .app{display:flex; gap:20px; align-items:center; flex-wrap:wrap; background:var(--card); border:1px solid var(--ring); border-radius:var(--r-xl); padding:22px;}
+  .app img{width:56px; height:56px; border-radius:15px; flex:none;}
+  .app .txt{flex:1 1 280px; min-width:0;}
+  .app h3{font-size:18px; font-weight:700;}
+  .app p{margin:4px 0 0; color:var(--ink-2);}
+
+  .contact{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:16px; align-items:center; padding:28px; border-radius:var(--r-xl); background:var(--ink); color:var(--plane);}
+  .contact h2{font-size:24px;}
+  .contact p{margin:6px 0 0; opacity:.8; max-width:60ch;}
+  .contact .btn{background:var(--plane); color:var(--ink); border-color:transparent;}
+  footer{display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; font-size:12.5px; color:var(--ink-muted); border-top:1px solid var(--grid); padding-top:16px;}
+
+  /* Language: one copy of each text per language */
+  html[lang="tr"] [lang="en"], html[lang="en"] [lang="tr"]{display:none !important;}
+
+  @media (max-width:860px){
+    .hero{grid-template-columns:1fr; gap:16px;} .scale{max-width:300px; order:-1;}
+    .aspects{grid-template-columns:1fr;} .feature{grid-template-columns:1fr;} .contact{grid-template-columns:1fr;}
+  }
+  @media (max-width:760px){
+    .ab-text span{display:none;} .ab-nav{order:3; width:100%; margin-left:0; border-top:1px solid var(--grid); padding-top:6px;}
+    .appbar .ctl{margin-left:auto;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="appbar">
+    <a class="ab-id" href="./" aria-label="mevazin">
+      <span class="mark" aria-hidden="true">m</span>
+      <span class="ab-text"><b>mevazin</b><span lang="tr">Hayatın her alanında denge</span><span lang="en">Balance in every aspect of life</span></span>
+    </a>
+    <nav class="ab-nav" aria-label="Bölümler">
+      <a href="#alanlar"><span lang="tr">Alanlar</span><span lang="en">Aspects</span></a>
+      <a href="#muamalat">Muâmalât</a>
+      <a href="#uygulama"><span lang="tr">Uygulama</span><span lang="en">App</span></a>
+      <a href="#iletisim"><span lang="tr">İletişim</span><span lang="en">Contact</span></a>
+    </nav>
+    <div class="theme lang" role="radiogroup" aria-label="Dil / Language" id="lang">
+      <span class="thumb" aria-hidden="true"></span>
+      <button role="radio" data-l="tr" title="Türkçe">TR</button>
+      <button role="radio" data-l="en" title="English">EN</button>
+    </div>
+    <div class="ctl">
+      <div class="theme" role="radiogroup" aria-label="Theme" id="theme">
+        <span class="thumb" aria-hidden="true"></span>
+        <button role="radio" data-t="light" title="Light" aria-label="Light"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="3.2" fill="currentColor"/><g stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9 13 13M3 13l1.1-1.1M11.9 4.1 13 3"/></g></svg></button>
+        <button role="radio" data-t="system" title="System" aria-label="System"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 14h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+        <button role="radio" data-t="dark" title="Dark" aria-label="Dark"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1z" fill="currentColor"/></svg></button>
+      </div>
+      <div class="theme fam" role="radiogroup" aria-label="Palette family" id="family">
+        <span class="thumb" aria-hidden="true"></span>
+        <button role="radio" data-f="masculine" title="Masculine: blue and green" aria-label="Masculine"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="6.5" cy="9.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9.3 6.7 14 2M10.2 2H14v3.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button role="radio" data-f="unisex" title="Unisex: sand, sea and sky" aria-label="Unisex"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="6" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+        <button role="radio" data-f="feminine" title="Feminine: flamingo, salmon and fuchsia" aria-label="Feminine"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="6" r="3.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 9.8V15M5.6 12.6h4.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" style="gap:56px">
+    <section class="hero" aria-labelledby="h-hero">
+      <div>
+        <div class="lbl" lang="tr">Bilgi · Araç · Topluluk</div><div class="lbl" lang="en">Insights · Tools · Communities</div>
+        <h1 id="h-hero"><span lang="tr">Hayatın her alanında <em>denge</em>.</span><span lang="en"><em>Harmony</em> in every aspect of life.</span></h1>
+        <p lang="tr">mevazin; eğitimde, kazanç ve harcamada, insan ilişkilerinde dengeyi kurmak için bilgi, araç ve topluluklar sunar.</p>
+        <p lang="en">mevazin provides resources such as insights, tools and communities for achieving harmony in all aspects of life.</p>
+        <div class="ety">
+          <span class="ar" lang="ar" dir="rtl">مَوَازِين</span>
+          <span lang="tr"><i>mevâzîn</i>: mîzânın çoğulu, “teraziler”</span><span lang="en"><i>mawāzīn</i>: plural of mīzān, “the scales”</span>
+          <a href="https://quran.com/21/47" target="_blank" rel="noopener"><span lang="tr">Enbiyâ 47’yi oku</span><span lang="en">Read al-Anbiyāʼ 21:47</span></a>
+        </div>
+        <div class="cta">
+          <a class="btn pri" href="../muamalat/kira-sertifikasi/"><span lang="tr">İlk dersi başlat</span><span lang="en">Start the first lesson</span> <span aria-hidden="true">→</span></a>
+          <a class="btn" href="https://app.mevazin.com/"><span lang="tr">Uygulamayı aç</span><span lang="en">Open the app</span></a>
+        </div>
+      </div>
+      <svg class="scale" viewBox="0 0 400 330" role="img" aria-label="Terazi / A balance scale">
+        <path d="M200 92 V290" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <path d="M150 300 H250" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="200" cy="80" r="9" fill="var(--accent)"/>
+        <g class="beam">
+          <path d="M92 92 H308" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+          <g class="pan-l"><path d="M92 92 L56 182 M92 92 L128 182" stroke="var(--ink-muted)" stroke-width="1.5"/><path d="M46 182 H138 a46 22 0 0 1 -92 0z" fill="var(--accent)"/></g>
+          <g class="pan-r"><path d="M308 92 L272 182 M308 92 L344 182" stroke="var(--ink-muted)" stroke-width="1.5"/><path d="M262 182 H354 a46 22 0 0 1 -92 0z" fill="var(--accent)"/></g>
+        </g>
+      </svg>
+    </section>
+
+    <section id="alanlar" aria-labelledby="h-al">
+      <header><div class="lbl" lang="tr">Dengenin alanları</div><div class="lbl" lang="en">Aspects of balance</div>
+        <h2 id="h-al"><span lang="tr">Üç alan, tek terazi</span><span lang="en">Three aspects, one scale</span></h2></header>
+      <div class="aspects">
+        <article class="aspect">
+          <span class="no">01</span>
+          <h3><span lang="tr">Eğitim</span><span lang="en">Education</span><small>mevazin.edu</small></h3>
+          <p lang="tr">Kapsamlı bir müfredat ve kaynaklar.</p><p lang="en">A comprehensive curriculum and resources.</p>
+          <span class="state" lang="tr">Hazırlanıyor</span><span class="state" lang="en">In preparation</span>
+        </article>
+        <article class="aspect live">
+          <span class="no">02</span>
+          <h3>Muâmalât<small>mevazin.fin</small></h3>
+          <p lang="tr">Kazanmak, harcamak, yatırım yapmak ve paylaşmak: bir Müslümanın iktisadi ve mali hayatının tamamı.</p>
+          <p lang="en">Earning, spending, investing and sharing: every economic and financial side of a Muslim’s life.</p>
+          <a class="state" href="#muamalat" lang="tr">İlk ders yayında →</a><a class="state" href="#muamalat" lang="en">First lesson is live →</a>
+        </article>
+        <article class="aspect">
+          <span class="no">03</span>
+          <h3><span lang="tr">İlişkiler</span><span lang="en">Relations</span><small>mevazin.rel</small></h3>
+          <p lang="tr">Toplulukları kurar ve birbirine bağlar.</p><p lang="en">Establishes and connects communities.</p>
+          <span class="state" lang="tr">Hazırlanıyor</span><span class="state" lang="en">In preparation</span>
+        </article>
+      </div>
+    </section>
+
+    <section id="muamalat" aria-labelledby="h-mu">
+      <header><div class="lbl">Muâmalât</div>
+        <h2 id="h-mu"><span lang="tr">Sıfırdan finansal okuryazarlık</span><span lang="en">Financial literacy from zero</span></h2>
+        <p lang="tr">Ev alıp satmayı, kirayı, mirası zaten biliyorsunuz. Dersler oradan başlar ve adım adım İslami finansın araçlarına çıkar.</p>
+        <p lang="en">You already know how a house is sold, rented and inherited. Each lesson starts there and climbs step by step to the instruments of Islamic finance.</p></header>
+      <article class="feature">
+        <div class="txt">
+          <span class="lbl" lang="tr">Ders 1 · Türkçe</span><span class="lbl" lang="en">Lesson 1 · in Turkish</span>
+          <h3><span lang="tr">Kira sertifikası (sukuk al-icâre)</span><span lang="en">Lease certificates (ṣukūk al-ijāra)</span></h3>
+          <p lang="tr">Bir evi satıp geri kiralamaktan, kiranın yatırımcılara bölüştürülmesine: sukukun nasıl kurulduğunu haritadan gezerek, atölyede kendi sukukunuzu tasarlayarak ve oyunla sınayarak öğrenin.</p>
+          <p lang="en">From selling a house and renting it back to sharing the rent among investors: learn how a sukuk is built by exploring a map, designing your own in a workshop and testing yourself in a game.</p>
+          <ul><li lang="tr">Harita ile gezinme</li><li lang="en">Map navigation</li><li lang="tr">Sukuk atölyesi</li><li lang="en">Sukuk workshop</li><li lang="tr">Oyun ve test</li><li lang="en">Game and quiz</li><li lang="tr">Kısa özet</li><li lang="en">Shorts recap</li></ul>
+          <div class="cta" style="margin-top:8px"><a class="btn pri" href="../muamalat/kira-sertifikasi/"><span lang="tr">Derse başla</span><span lang="en">Start the lesson</span> <span aria-hidden="true">→</span></a></div>
+        </div>
+        <div class="viz" aria-hidden="true">
+          <svg class="flow" viewBox="0 0 380 220">
+            <path id="p1" class="line" d="M70 60 C150 20, 230 20, 310 60"/>
+            <path id="p2" class="line" d="M310 100 C230 150, 150 150, 70 100"/>
+            <path id="p3" class="line" d="M190 150 V190"/>
+            <rect class="box" x="10" y="55" width="120" height="50" rx="10"/><text x="70" y="78" text-anchor="middle">Ev sahibi</text><text class="sub" x="70" y="94" text-anchor="middle">satar · kiralar</text>
+            <rect class="box" x="250" y="55" width="120" height="50" rx="10"/><text x="310" y="78" text-anchor="middle">Varlık şirketi</text><text class="sub" x="310" y="94" text-anchor="middle">alır · kiraya verir</text>
+            <rect class="box" x="120" y="175" width="140" height="40" rx="10"/><text x="190" y="200" text-anchor="middle">Yatırımcılar</text>
+            <circle class="dot" r="5"><animateMotion dur="3.2s" repeatCount="indefinite"><mpath href="#p1"/></animateMotion></circle>
+            <circle class="dot" r="5"><animateMotion dur="3.2s" begin="-1.6s" repeatCount="indefinite"><mpath href="#p2"/></animateMotion></circle>
+            <circle class="dot" r="4"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#p3"/></animateMotion></circle>
+          </svg>
+        </div>
+      </article>
+    </section>
+
+    <section id="uygulama" aria-labelledby="h-app">
+      <header><div class="lbl" lang="tr">Uygulama</div><div class="lbl" lang="en">App</div>
+        <h2 id="h-app"><span lang="tr">Günlük denge, cebinizde</span><span lang="en">Daily balance, in your pocket</span></h2></header>
+      <div class="app">
+        <img src="../icons/icon-192.png" alt="">
+        <div class="txt"><h3>mevazin</h3>
+          <p lang="tr">Görevler, namaz vakitleri, alışkanlıklar ve Kurb Yolu. Telefona kurulabilir; giriş yapınca cihazlar arasında eşitlenir.</p>
+          <p lang="en">Tasks, prayer times, habits and the Kurb path. Installable on your phone; syncs across devices when you sign in.</p></div>
+        <a class="btn pri" href="https://app.mevazin.com/"><span lang="tr">Uygulamayı aç</span><span lang="en">Open the app</span></a>
+      </div>
+    </section>
+
+    <section id="iletisim" class="contact" aria-labelledby="h-co">
+      <div><h2 id="h-co"><span lang="tr">Soru ve önerileriniz</span><span lang="en">Questions or comments?</span></h2>
+        <p lang="tr">Sistemi şu an tasarlıyoruz. Girişimimizi desteklemek isterseniz bize yazın.</p>
+        <p lang="en">We are currently designing the system. Contact us if you would like to support our initiative.</p></div>
+      <a class="btn" href="mailto:contact@mevazin.com"><span lang="tr">Bize yazın</span><span lang="en">Drop us a line</span></a>
+    </section>
+  </main>
+
+  <footer><span>© <span class="mono">2024–2026</span> mevazin</span><span><a href="../privacy.html"><span lang="tr">Gizlilik</span><span lang="en">Privacy</span></a> · <span class="mono">mevazin.com</span></span></footer>
+</div>
+<script>
+const ROOT = document.documentElement, APP = "mevazin";
+const store = { get(k,d){ try{ const v=localStorage.getItem(APP+"-"+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },
+                set(k,v){ try{ localStorage.setItem(APP+"-"+k, JSON.stringify(v)); }catch(e){} } };
+const PALETTES = [
+  {id:"navy",family:"masculine"},{id:"ocean",family:"masculine"},{id:"forest",family:"masculine"},
+  {id:"sand",family:"unisex"},{id:"sea",family:"unisex"},{id:"sky",family:"unisex"},
+  {id:"flamingo",family:"feminine"},{id:"salmon",family:"feminine"},{id:"fuchsia",family:"feminine"}];
+const palOf = id => PALETTES.find(p => p.id===id) || PALETTES[3];
+function mark(box, attr, val){ [...box.querySelectorAll("button")].forEach((b,i) => { const on=b.dataset[attr]===val; b.setAttribute("aria-checked",on); b.tabIndex=on?0:-1;
+  if(on) box.querySelector(".thumb").style.transform=`translateX(${i*100}%)`; }); }
+function applyTheme(t){ if(t==="system") ROOT.removeAttribute("data-theme"); else ROOT.dataset.theme=t; mark(document.getElementById("theme"),"t",t); store.set("theme",t); }
+function setPalette(id){ const p=palOf(id); ROOT.dataset.palette=p.id; store.set("palette",p.id);
+  const last=store.get("shades",{}); last[p.family]=p.id; store.set("shades",last); mark(document.getElementById("family"),"f",p.family); }
+function setFamily(f){ setPalette(store.get("shades",{})[f] || PALETTES.find(p => p.family===f).id); }
+function setLang(l){ ROOT.lang=l; mark(document.getElementById("lang"),"l",l); store.set("lang",l); }
+function wire(id, attr, fn){ const box=document.getElementById(id), btns=[...box.querySelectorAll("button")];
+  btns.forEach((b,i) => { b.addEventListener("click", () => fn(b.dataset[attr]));
+    b.addEventListener("keydown", e => { const d = e.key==="ArrowRight"?1 : e.key==="ArrowLeft"?-1 : 0; if(!d) return; e.preventDefault();
+      const n=btns[(i+d+btns.length)%btns.length]; fn(n.dataset[attr]); n.focus(); }); }); }
+wire("theme","t",applyTheme); wire("family","f",setFamily); wire("lang","l",setLang);
+applyTheme(store.get("theme","system")); setPalette(store.get("palette","sand")); setLang(store.get("lang","tr"));
+</script>
+</body>
+</html>
