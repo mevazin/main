@@ -297,7 +297,7 @@
   <section id="panel-prayers" class="panel">
     <div class="prayer-card">
       <h2 style="color:var(--text)">Today’s athan</h2>
-      <div id="prayerStatus" class="status">Finding your location…</div>
+      <div id="prayerStatus" class="status" aria-live="polite">Finding your location…</div>
       <div class="controls" style="margin-bottom:8px">
         <button type="button" class="primary" id="locateBtn">Use my location</button>
         <button type="button" class="secondary" id="istanbulBtn">Use Istanbul</button>
@@ -362,9 +362,9 @@
         <div class="prayer-row"><span class="name">Live tracking days (after Calculate)</span><span class="time" id="statActiveDays">0</span></div>
         <div class="prayer-row" style="border-left:3px solid var(--ok);padding-left:8px"><span class="name">On time rakats (green)</span><span class="time" id="statGreen" style="color:var(--ok)">0</span></div>
         <div class="prayer-row" style="border-left:3px solid #fb923c;padding-left:8px"><span class="name">Made-up rakats (orange)</span><span class="time" id="statOrange" style="color:#fb923c">0</span></div>
-        <div class="prayer-row" style="border-left:3px solid var(--danger);padding-left:8px"><span class="name">Missed / still owed rakats (red)</span><span class="time" id="statRed" style="color:var(--danger)">0</span></div>
+        <div class="prayer-row" style="border-left:3px solid var(--danger);padding-left:8px"><span class="name">Missed / still owed rakats, with all of today (red)</span><span class="time" id="statRed" style="color:var(--danger)">0</span></div>
         <p class="hint" style="text-align:left" id="trackingStartHint"></p>
-        <p class="hint" style="text-align:left">Check a salah todo = that prayer’s farz rakats on time. Register qada to pay down red debt, including historical debt. Missing count for the active period starts only after Save &amp; calculate. One day of qada = 20 rakats including witr; sunnah not counted.</p>
+        <p class="hint" style="text-align:left">A salah ticked before its time ends counts as on time; ticked later it counts as made up / late, even if you prayed it on time. Register qada to pay down red debt, including historical debt. Missing count for the active period starts only after Save &amp; calculate. One day of qada = 20 rakats including witr; sunnah not counted.</p>
 
         <div class="qada-box" id="qadaBox">
           <h3>Qada (make up missed days)</h3>
@@ -383,7 +383,7 @@
 
       </div>
     </div>
-    <p class="hint">This is a personal tracker, not a fatwa. Default puberty age is editable; set the exact accountability date and “started praying since” month if you know them.</p>
+    <p class="hint">This is a personal tracker, not a fatwa. Every day is counted: days on which a person is exempt from salah are not subtracted, so the total can be too high. Default puberty age is editable; set the exact accountability date and “started praying since” month if you know them.</p>
   </section>
 
 
@@ -477,15 +477,15 @@
       "Live tracking days (after Calculate)": "Takip edilen gün (hesaplamadan sonra)",
       "On time rakats (green)": "Vaktinde kılınan rekât (yeşil)",
       "Made-up rakats (orange)": "Kaza edilen rekât (turuncu)",
-      "Missed / still owed rakats (red)": "Kılınmayan / kalan rekât (kırmızı)",
-      "Check a salah todo = that prayer’s farz rakats on time. Register qada to pay down red debt, including historical debt. Missing count for the active period starts only after Save & calculate. One day of qada = 20 rakats including witr; sunnah not counted.": "Listede bir namazı işaretlemek, o namazın farz rekâtlarını vaktinde kılınmış sayar. Kırmızı borcu (eski borç dahil) azaltmak için kaza kaydet. Takip, ancak Kaydet ve hesapla'dan sonra başlar. Bir günlük kaza = vitirle birlikte 20 rekât; sünnetler sayılmaz.",
+      "Missed / still owed rakats, with all of today (red)": "Kılınmayan / kalan rekât, bugünün tamamı dahil (kırmızı)",
+      "A salah ticked before its time ends counts as on time; ticked later it counts as made up / late, even if you prayed it on time. Register qada to pay down red debt, including historical debt. Missing count for the active period starts only after Save & calculate. One day of qada = 20 rakats including witr; sunnah not counted.": "Vakti çıkmadan işaretlenen namaz vaktinde sayılır; sonra işaretlenen, vaktinde kılmış olsan da kaza / geç sayılır. Kırmızı borcu (eski borç dahil) azaltmak için kaza kaydet. Takip, ancak Kaydet ve hesapla'dan sonra başlar. Bir günlük kaza = vitirle birlikte 20 rekât; sünnetler sayılmaz.",
       "Qada (make up missed days)": "Kaza (kılınmayan günler)",
       "Tap each prayer for one day of qada. First tap = 1×, second = 2×, …. One day = 20 rakats including witr. Sunnah is not qada.": "Bir günlük kaza için her namaza bir kez dokun. İlk dokunuş 1×, ikincisi 2×… Bir gün = vitirle birlikte 20 rekât. Sünnet kaza edilmez.",
       "Pending: 0 rakats · Register pays oldest red debt first.": "Bekleyen: 0 rekât · Kaydedince önce en eski borç azalır.",
       "Register": "Kaydet",
       "Clear taps": "Seçimi temizle",
       "Qada registered (in made-up / orange)": "Kaydedilen kaza (turuncuya dahil)",
-      "This is a personal tracker, not a fatwa. Default puberty age is editable; set the exact accountability date and “started praying since” month if you know them.": "Bu kişisel bir takip aracıdır, fetva değildir. Varsayılan buluğ yaşını değiştirebilirsin; biliyorsan mükellefiyet gününü ve namaza başladığın ayı gir.",
+      "This is a personal tracker, not a fatwa. Every day is counted: days on which a person is exempt from salah are not subtracted, so the total can be too high. Default puberty age is editable; set the exact accountability date and “started praying since” month if you know them.": "Bu kişisel bir takip aracıdır, fetva değildir. Her gün sayılır: kişinin namazdan muaf olduğu günler düşülmez, bu yüzden toplam fazla çıkabilir. Varsayılan buluğ yaşını değiştirebilirsin; biliyorsan mükellefiyet gününü ve namaza başladığın ayı gir.",
       "Completed salah, grouped by due date.": "Tamamlanan namazlar, günlerine göre.",
       "● On time": "● Vaktinde",
       "● Made up / late": "● Kaza / geç",
@@ -580,6 +580,7 @@
       "late": "kaza / geç",
       "missed": "kılınmadı",
       "not done": "yapılmadı",
+      "Register {0} rakats as made up? This cannot be taken back one by one.": "{0} rekât kaza olarak kaydedilsin mi? Tek tek geri alınamaz.",
       "no connection": "bağlantı yok",
       "done late": "geç yapıldı",
       "Istanbul": "İstanbul",
@@ -1048,8 +1049,13 @@
         const empty = document.createElement("li");
         empty.className = "empty";
         empty.textContent = tr(earlier.length ? "Nothing else for now" : "No tasks yet");
-        if (loadPrayerSettings().lat == null) empty.textContent += ". " + tr("Set your place in the Prayers tab: salah then appear here at each athan.");
         frag.appendChild(empty);
+      }
+      if (loadPrayerSettings().lat == null) {
+        const hint = document.createElement("li");
+        hint.className = "empty";
+        hint.textContent = tr("Set your place in the Prayers tab: salah then appear here at each athan.");
+        frag.appendChild(hint);
       }
       const hadFocus = document.activeElement && document.activeElement.closest ? document.activeElement.closest("#panel-todo li") : null;
       const focusAt = hadFocus ? [...document.querySelectorAll("#panel-todo li")].indexOf(hadFocus) : -1;
@@ -1124,6 +1130,7 @@
     };
 
     function showTab(name) {
+      if (name !== "todo") commitAllTicks(); // the other tabs show what a tick has changed
       ["todo", "tabata", "prayers", "ledger", "archive", "yol"].forEach(n => {
         document.getElementById("tab-" + n).classList.toggle("active", n === name);
         document.getElementById("tab-" + n).setAttribute("aria-current", n === name ? "page" : "false");
@@ -1326,15 +1333,29 @@
       return null;
     }
 
+    /** The old times were for another place or method: never show or use them under the new one. */
+    function dropTimes(s) {
+      s.times = null;
+      s.lastDate = null;
+      prayerListEl.replaceChildren();
+    }
     /** Which place the times are for, so old Istanbul times aren't mistaken for another city's. */
     function placeText(s) {
       if (s.lat === ISTANBUL.lat && s.lon === ISTANBUL.lon) return tr("Istanbul");
       return tr("Your location ({0}, {1})", Number(s.lat).toFixed(2), Number(s.lon).toFixed(2));
     }
+    let shownNext = "";
+    /** Move the "next" mark on while the Prayers tab stays open. */
+    function refreshNextMark() {
+      const s = loadPrayerSettings();
+      if (!s.times || s.lastDate !== todayISO() || !document.getElementById("panel-prayers").classList.contains("active")) return;
+      if (String(nextPrayerName(s.times)) !== shownNext) renderPrayerTimes(s);
+    }
     function renderPrayerTimes(s) {
       const times = s.times;
       if (!times) return;
       const next = nextPrayerName(times);
+      shownNext = String(next);
       statusEl.textContent = placeText(s) + " · " + longDate(s.lastDate || todayISO()) + " · " + methodName(s.method);
       const rows = PRAYER_NAMES.map(name => {
         const cls = name === next ? "prayer-row next" : "prayer-row";
@@ -1564,6 +1585,7 @@
         s.lat = Math.round(pos.coords.latitude * 100) / 100; // about 1 km: enough for prayer times
         s.lon = Math.round(pos.coords.longitude * 100) / 100;
         s.placeLabel = "";
+        dropTimes(s);
         s.placeAt = Date.now();
         savePrayerSettings(s);
         fetchPrayerTimes();
@@ -1580,6 +1602,7 @@
       s.lat = ISTANBUL.lat;
       s.lon = ISTANBUL.lon;
       s.placeLabel = "Istanbul";
+      dropTimes(s);
       s.placeAt = Date.now();
       savePrayerSettings(s);
       fetchPrayerTimes();
@@ -1632,6 +1655,7 @@
     document.getElementById("prayerMethod").onchange = (e) => {
       const s = loadPrayerSettings();
       s.method = e.target.value;
+      dropTimes(s);
       savePrayerSettings(s);
       fetchPrayerTimes();
     };
@@ -1684,7 +1708,7 @@
       fetchPrayerTimes({ quiet: true });
     }
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") refreshPrayerTimesIfNewDay(15000);
+      if (document.visibilityState === "visible") { refreshPrayerTimesIfNewDay(15000); refreshNextMark(); }
     });
 
     // Salah ledger (birthday → owed count)
@@ -1956,6 +1980,8 @@
           cur.qadaPending[name] = (cur.qadaPending[name]|0) + 1;
           saveLedger(cur);
           renderQadaUI(cur);
+          const again = document.querySelector('[data-qada="' + name + '"]');
+          if (again) again.focus({ preventScroll: true }); // the grid was drawn again
         };
       });
       const sum = pendingQadaRakats(pending);
@@ -2019,6 +2045,7 @@
           tr("Nothing to register — tap prayers first (e.g. 1× each = 20 rakats / one day).");
         return;
       }
+      if (!confirm(tr("Register {0} rakats as made up? This cannot be taken back one by one.", sum))) return;
       // Pays oldest debt first via existing formula: red = historical + live − green − orange
       L.makeup = (L.makeup|0) + sum;
       L.qadaRegistered = (L.qadaRegistered|0) + sum;
@@ -2079,7 +2106,8 @@
         const m = k.match(/^(salah|brush)-(ontime|makeup):(.+)$/);
         if (!m) continue;
         if (m[1] === "brush") { delete out["brush-miss:" + m[3]]; continue; }
-        delete out["salah-unpaid:" + m[3]];
+        // Made up on a later day (0 points) keeps the −9 of the day it was left; done that day does not.
+        if (m[2] === "ontime" || (awarded[k] | 0) > 0) delete out["salah-unpaid:" + m[3]];
         if (m[2] === "ontime") { delete out["salah-miss:" + m[3]]; delete out["salah-makeup:" + m[3]]; }
       }
       return out;
@@ -2494,7 +2522,7 @@
         if (habitId === "brush-am") {
           if (age > 0) return true;
           const dhuhr = prayerTimeToday("Dhuhr");
-          return dhuhr != null && mins >= dhuhr;
+          return mins >= (dhuhr != null ? dhuhr : 12 * 60); // no times yet: noon
         }
         if (habitId === "brush-pm") {
           if (age > 1) return true;
@@ -2599,9 +2627,9 @@
       return !!at && salahWindowEnd(name, date) <= new Date(at);
     }
     const FIRST_USE_KEY = "todo-app-first-use-v1"; // this device only
-    /** First place ever set here, with no records and no account: today's earlier salah were not the app's to track. */
+    /** First place ever set here, with no salah records: today's earlier salah were not the app's to track. */
     function noteFirstUse() {
-      if (localStorage.getItem(FIRST_USE_KEY) || localStorage.getItem("todo-app-owner-v1")) return;
+      if (localStorage.getItem(FIRST_USE_KEY) || Object.keys(loadVeli().awarded).some(k => k.startsWith("salah-"))) return;
       if (loadPrayerSettings().lat != null || loadArchive().some(x => SALAH_SET.has(x.prayer)) || load().some(it => it.kind === "prayer")) return;
       localStorage.setItem(FIRST_USE_KEY, new Date().toISOString());
     }
@@ -2781,7 +2809,7 @@
     });
     setInterval(() => {
       refreshPrayerTimesIfNewDay(5 * 60 * 1000);
-      releaseDuePrayerTodos(); releaseHabits(); checkAthanNotify(); syncVeliPrayerMisses();
+      releaseDuePrayerTodos(); releaseHabits(); checkAthanNotify(); syncVeliPrayerMisses(); refreshNextMark();
       if (renderedDay !== todayISO()) render(); // day labels move on at midnight
     }, 15000);
     // The same app open in another tab changed the list: repaint, so a tick here never saves an old copy.
