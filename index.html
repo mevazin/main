@@ -287,11 +287,11 @@
         <label>Prep (min)<input id="prepMin" type="number" min="0" max="10" step="1" value="0" /></label>
       </div>
       <div class="link-task">
-        <h2>Focus task (optional)</h2>
-        <select id="focusTask"><option value="">— none —</option></select>
+        <h2 id="focusTaskHead">Focus task (optional)</h2>
+        <select id="focusTask" aria-labelledby="focusTaskHead"><option value="">— none —</option></select>
       </div>
     </div>
-    <p class="hint">Beeps on phase change when sound is allowed.</p>
+    <p class="hint">Beeps on phase change when sound is allowed. The screen stays on while the timer runs.</p>
   </section>
 
   <section id="panel-prayers" class="panel">
@@ -304,14 +304,14 @@
         <button type="button" class="secondary" id="refreshPrayersBtn">Refresh</button>
         <button type="button" class="secondary" id="clearSalahBtn">Clear salah todos</button>
       </div>
-      <div class="toggle-row">
+      <label class="toggle-row">
         <span>Add salah at athan; remove when checked off</span>
         <input type="checkbox" id="autoPrayerTodos" checked />
-      </div>
-      <div class="toggle-row">
-        <span>Notify at athan (if browser allows)</span>
+      </label>
+      <label class="toggle-row">
+        <span>Notify at athan (while the app is open)</span>
         <input type="checkbox" id="athanNotify" />
-      </div>
+      </label>
       <label style="display:block;text-align:left;margin-top:12px;font-size:0.8rem;color:var(--muted)">
         Calculation method
         <select id="prayerMethod" style="margin-top:6px">
@@ -325,7 +325,7 @@
       </label>
       <div id="prayerList" class="prayer-list"></div>
     </div>
-    <p class="hint">Times from Aladhan API using your GPS. On iPhone, athan alerts need the app on your Home Screen (Share → Add to Home Screen), opened from there. Alerts show while the app is open or in the background; they can't arrive once iOS has closed it.</p>
+    <p class="hint">Times from Aladhan API using your GPS. On iPhone, athan alerts need the app on your Home Screen (Share → Add to Home Screen), opened from there. Alerts come only while the app is open on your screen; phones pause it in the background.</p>
   </section>
 
 
@@ -348,6 +348,7 @@
       <p class="hint" style="text-align:left;margin-top:6px" id="startedPrayingHint">Optional. Days from accountability until this month = historical red debt. Days from this month until your first Save &amp; calculate = assumed already prayed (credited). Live misses count from the day after.</p>
       <p class="hint" style="text-align:left;margin-top:4px" id="accountabilityHint"></p>
       <div class="controls" style="margin-top:14px;justify-content:flex-start">
+        <p class="status" id="ledgerMsg" role="alert" style="flex-basis:100%;margin:0;color:var(--danger)" hidden></p>
         <button type="button" class="primary" id="saveLedgerBtn">Save &amp; calculate</button>
         <button type="button" class="secondary" id="restartTrackingBtn" hidden>Restart tracking</button>
       </div>
@@ -443,7 +444,7 @@
       "Prep (min)": "Hazırlık (dk)",
       "Focus task (optional)": "Odaklanılacak iş (isteğe bağlı)",
       "— none —": "— yok —",
-      "Beeps on phase change when sound is allowed.": "Ses açıksa her geçişte uyarı sesi çalar.",
+      "Beeps on phase change when sound is allowed. The screen stays on while the timer runs.": "Ses açıksa her geçişte uyarı sesi çalar. Sayaç çalışırken ekran açık kalır.",
       "Today’s athan": "Bugünün ezan vakitleri",
       "Finding your location…": "Konumun bulunuyor…",
       "Use my location": "Konumumu kullan",
@@ -451,14 +452,14 @@
       "Refresh": "Yenile",
       "Clear salah todos": "Namazları listeden kaldır",
       "Add salah at athan; remove when checked off": "Ezan okununca namazı ekle, işaretlenince kaldır",
-      "Notify at athan (if browser allows)": "Ezan vaktinde bildir (tarayıcı izin verirse)",
+      "Notify at athan (while the app is open)": "Ezan vaktinde bildir (uygulama açıkken)",
       "Calculation method": "Hesaplama yöntemi",
       "Turkey (Diyanet)": "Türkiye (Diyanet)",
       "Muslim World League": "Dünya İslam Birliği",
       "Umm al-Qura": "Ümmü'l-Kurâ",
       "Egyptian": "Mısır",
       "Karachi": "Karaçi",
-      "Times from Aladhan API using your GPS. On iPhone, athan alerts need the app on your Home Screen (Share → Add to Home Screen), opened from there. Alerts show while the app is open or in the background; they can't arrive once iOS has closed it.": "Vakitler, konumuna göre Aladhan servisinden gelir. iPhone'da ezan bildirimi için uygulamayı Ana Ekran'a ekle (Paylaş → Ana Ekrana Ekle) ve oradan aç. Bildirimler uygulama açıkken ya da arka plandayken gelir; iOS uygulamayı kapatırsa gelmez.",
+      "Times from Aladhan API using your GPS. On iPhone, athan alerts need the app on your Home Screen (Share → Add to Home Screen), opened from there. Alerts come only while the app is open on your screen; phones pause it in the background.": "Vakitler, konumuna göre Aladhan servisinden gelir. iPhone'da ezan bildirimi için uygulamayı Ana Ekran'a ekle (Paylaş → Ana Ekrana Ekle) ve oradan aç. Bildirim yalnızca uygulama ekranda açıkken gelir; telefonlar uygulamayı arka planda durdurur.",
       "Salah ledger": "Namaz defteri",
       "Enter birthday, accountability start, and optionally when you started praying (month–year). One day = 20 rakats (Fajr 2 + Dhuhr 4 + Asr 4 + Maghrib 3 + Isha 4 + Witr 3). Emphasized sunnah are not qada.": "Doğum tarihini, mükellefiyetin başladığı günü ve istersen düzenli namaza başladığın ayı gir. Bir gün = 20 rekât (sabah 2 + öğle 4 + ikindi 4 + akşam 3 + yatsı 4 + vitir 3). Müekked sünnetler kaza edilmez.",
       "Birthday": "Doğum tarihi",
@@ -543,7 +544,9 @@
       "Could not load times. Check network and try Refresh.": "Vakitler yüklenemedi. Bağlantını kontrol edip Yenile'ye dokun.",
       "Asking for location…": "Konum isteniyor…",
       "Geolocation not supported on this browser.": "Bu tarayıcı konumu desteklemiyor.",
-      "Location denied or failed ({0}). Allow location for this site.": "Konum alınamadı ({0}). Bu site için konuma izin ver.",
+      "Location is not allowed for this site. Allow it in your browser settings, or tap “Use Istanbul”.": "Bu sitede konuma izin verilmemiş. Tarayıcı ayarlarından izin ver ya da “İstanbul'u kullan”a dokun.",
+      "Your location could not be found. Try again, or tap “Use Istanbul”.": "Konumun bulunamadı. Yeniden dene ya da “İstanbul'u kullan”a dokun.",
+      "Set your place in the Prayers tab: salah then appear here at each athan.": "Namaz sekmesinde konumunu seç: namazlar her ezanda burada görünür.",
       "No salah todos to clear.": "Listede kaldırılacak namaz yok.",
       "Remove all salah from the list ({0})? They are not counted as prayed.": "Listedeki bütün namazlar kaldırılsın mı ({0})? Kılınmış sayılmazlar.",
       "Cleared salah todos. New ones appear at the next athan.": "Namazlar listeden kaldırıldı. Yenileri bir sonraki ezanda eklenir.",
@@ -555,7 +558,7 @@
       "birthday + age {0}": "doğum tarihi + {0} yaş",
       "Accountability start: {0} ({1}).": "Mükellefiyet başlangıcı: {0} ({1}).",
       "Set birthday (with age at puberty) or an exact accountability date.": "Doğum tarihini (buluğ yaşıyla) ya da mükellefiyet gününü gir.",
-      "Not set — counting from accountability start (previous behavior). Set month–year so years before you started praying stay red historical debt; days after that until Calculate are assumed covered.": "Girilmedi: sayım mükellefiyetten başlıyor. Ayı girersen, namaza başlamadan önceki yıllar kırmızı borç olarak kalır; o aydan hesaplama gününe kadar olan günler kılınmış sayılır.",
+      "Not set — counting from accountability start. Set month–year so years before you started praying stay red historical debt; days after that until Calculate are assumed covered.": "Girilmedi: sayım mükellefiyetten başlıyor. Ayı girersen, namaza başlamadan önceki yıllar kırmızı borç olarak kalır; o aydan hesaplama gününe kadar olan günler kılınmış sayılır.",
       "Started praying set. Press Save & calculate to credit days from that month through today as already prayed, keep historical debt red, and start live miss tracking from tomorrow. Saving again later keeps your counters.": "Ay girildi. Kaydet ve hesapla'ya basınca o aydan bugüne kadarki günler kılınmış sayılır, önceki borç kırmızı kalır, takip yarın başlar. Sonradan yeniden kaydetmek sayaçları silmez.",
       "Historical red = accountability → day before started praying. Assumed covered = started praying → {0}. Live misses = after that date.": "Kırmızı eski borç = mükellefiyetten namaza başlayana kadar. Kılınmış sayılan = namaza başladığın aydan {0} gününe kadar. Takip = o günden sonrası.",
       "Tracking started: {0}. Assumed covered {1} days ({2} rakats). Live window: {3} days.": "Takip başlangıcı: {0}. Kılınmış sayılan {1} gün ({2} rekât). Takip edilen: {3} gün.",
@@ -576,6 +579,13 @@
       "on time": "vaktinde",
       "late": "kaza / geç",
       "missed": "kılınmadı",
+      "not done": "yapılmadı",
+      "done late": "geç yapıldı",
+      "Istanbul": "İstanbul",
+      "Your location ({0}, {1})": "Konumun ({0}, {1})",
+      "Remove {0} from the list? It is not counted as prayed.": "Listeden kaldırılsın mı: {0}? Kılınmış sayılmaz.",
+      "No connection. Your data is on this device and will sync when you are back online.": "Bağlantı yok. Verilerin bu cihazda; bağlantı gelince eşitlenecek.",
+      "No connection. Try again when you are online.": "Bağlantı yok. Bağlantı gelince yeniden dene.",
       "{0} archived · grouped by due date": "{0} kayıt · günlerine göre",
       "Clear entire archive? Your points and ledger stay.": "Bütün arşiv temizlensin mi? Puanların ve defterin kalır.",
       "Enter a valid birthdate.": "Geçerli bir doğum tarihi gir.",
@@ -857,6 +867,11 @@
     }
 
     /** "" for today, "Yesterday", else e.g. "Sun 20 Dec". */
+    /** "2026-12-25" → "25 December 2026" / "25 Aralık 2026" */
+    function longDate(key) {
+      const d = parseYMD(key);
+      return d ? new Intl.DateTimeFormat(LANG === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }).format(d) : String(key || "");
+    }
     function dayLabel(date) {
       const today = todayISO();
       if (!date || date === today) return "";
@@ -991,6 +1006,7 @@
           const i = items.findIndex(x => x && todoFocusKey(x) === tickKey);
           if (i < 0) { render(); return; }
           const it = items[i];
+          if (it.kind === "prayer" && !confirm(tr("Remove {0} from the list? It is not counted as prayed.", itemLabel(it)))) return;
           if (pendingTicks.has(tickKey)) { clearTimeout(pendingTicks.get(tickKey).timer); pendingTicks.delete(tickKey); }
           // Auto todos: mark done so inject does not bounce them back (no archive/ledger/veli).
           if (it && it.kind === "prayer" && it.prayer) {
@@ -1031,6 +1047,7 @@
         const empty = document.createElement("li");
         empty.className = "empty";
         empty.textContent = tr(earlier.length ? "Nothing else for now" : "No tasks yet");
+        if (loadPrayerSettings().lat == null) empty.textContent += ". " + tr("Set your place in the Prayers tab: salah then appear here at each athan.");
         frag.appendChild(empty);
       }
       const hadFocus = document.activeElement && document.activeElement.closest ? document.activeElement.closest("#panel-todo li") : null;
@@ -1138,8 +1155,8 @@
     let endAt = 0, catchingUp = false, audioCtx = null;
 
     function minsInput(id, fallback) {
-      const n = Number(document.getElementById(id).value);
-      return Number.isFinite(n) && n >= 0 ? n : fallback;
+      const raw = document.getElementById(id).value, n = Number(raw);
+      return raw !== "" && Number.isFinite(n) && n >= 0 ? n : fallback;
     }
     function workSecs() { return Math.max(1, minsInput("workMin", 25)) * 60; }
     function restSecs() { return Math.max(0, minsInput("restMin", 5)) * 60; }
@@ -1223,8 +1240,19 @@
       clockEl.textContent = fmt(remaining);
       metaEl.textContent = focusLabel() + tr("Round {0} / {1}", round, totalRounds);
     }
+    /** A sleeping phone silences the beeps, so the screen stays on while the timer runs. */
+    let wakeLock = null;
+    async function keepScreenOn() {
+      try {
+        if (running && document.visibilityState === "visible" && navigator.wakeLock && (!wakeLock || wakeLock.released)) {
+          wakeLock = await navigator.wakeLock.request("screen");
+        }
+        if (!running && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
+      } catch (_) {}
+    }
     function stopTimer(resetClock) {
       running = false;
+      keepScreenOn();
       clearInterval(timer);
       timer = null;
       document.getElementById("startBtn").textContent = tr("Start");
@@ -1244,20 +1272,29 @@
       running = true;
       document.getElementById("startBtn").textContent = tr("Running…");
       timer = setInterval(tick, 250);
+      keepScreenOn();
     };
     document.getElementById("pauseBtn").onclick = () => {
       if (!running) return;
       remaining = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
       running = false; clearInterval(timer); timer = null;
+      keepScreenOn();
       clockEl.textContent = fmt(remaining);
       document.getElementById("startBtn").textContent = tr("Resume");
     };
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") tick();
+      if (document.visibilityState === "visible") { tick(); keepScreenOn(); }
     });
+    // Before the start, the clock follows the settings.
+    ["workMin", "rounds"].forEach(id => document.getElementById(id).addEventListener("input", () => {
+      if (running || phase !== "ready") return;
+      totalRounds = Math.max(1, Number(document.getElementById("rounds").value) || 4);
+      setPhase("ready", workSecs());
+    }));
     document.getElementById("resetBtn").onclick = () => stopTimer(true);
 
     // Prayers
+    const ISTANBUL = { lat: 41.0082, lon: 28.9784 };
     const canNotify = "Notification" in window;
     const statusEl = document.getElementById("prayerStatus");
     const prayerListEl = document.getElementById("prayerList");
@@ -1286,12 +1323,16 @@
       return null;
     }
 
+    /** Which place the times are for, so old Istanbul times aren't mistaken for another city's. */
+    function placeText(s) {
+      if (s.lat === ISTANBUL.lat && s.lon === ISTANBUL.lon) return tr("Istanbul");
+      return tr("Your location ({0}, {1})", Number(s.lat).toFixed(2), Number(s.lon).toFixed(2));
+    }
     function renderPrayerTimes(s) {
       const times = s.times;
       if (!times) return;
       const next = nextPrayerName(times);
-      statusEl.textContent = (s.placeLabel || (s.lat.toFixed(2) + ", " + s.lon.toFixed(2))) +
-        " · " + (s.lastDate || todayISO()) + " · " + methodName(s.method);
+      statusEl.textContent = placeText(s) + " · " + longDate(s.lastDate || todayISO()) + " · " + methodName(s.method);
       const rows = PRAYER_NAMES.map(name => {
         const cls = name === next ? "prayer-row next" : "prayer-row";
         const tag = name === next ? tr(" · next") : "";
@@ -1376,7 +1417,7 @@
       // Add due unpaid prayers newest-first so current ends up at top after unshifts
       for (let i = due.length - 1; i >= 0; i--) {
         const name = due[i];
-        if (prayerTodoExists(items, date, name) || doneToday.has(name)) continue;
+        if (prayerTodoExists(items, date, name) || doneToday.has(name) || closedBeforeFirstUse(name, date)) continue;
         items.unshift({
           text: "Salah · " + name,
           done: false,
@@ -1484,7 +1525,6 @@
         if (!data || data.code !== 200) throw new Error("API error");
         const times = pickTimes(data.data.timings || {});
         if (!times) throw new Error("API error");
-        const meta = data.data.meta || {};
         // Something may have changed while waiting (another place, a switch, signing out).
         const now = loadPrayerSettings();
         if (now.lat !== s.lat || now.lon !== s.lon) return;
@@ -1493,7 +1533,6 @@
         s.method = method;
         s.times = times;
         s.lastDate = todayISO();
-        s.placeLabel = meta.timezone || s.placeLabel || "";
         savePrayerSettings(s);
         renderPrayerTimes(s);
         // Always ensure due salah from (possibly updated) times; network no longer gates first paint
@@ -1517,22 +1556,26 @@
         return;
       }
       navigator.geolocation.getCurrentPosition(pos => {
+        noteFirstUse();
         const s = loadPrayerSettings();
-        s.lat = pos.coords.latitude;
-        s.lon = pos.coords.longitude;
+        s.lat = Math.round(pos.coords.latitude * 100) / 100; // about 1 km: enough for prayer times
+        s.lon = Math.round(pos.coords.longitude * 100) / 100;
+        s.placeLabel = "";
         s.placeAt = Date.now();
         savePrayerSettings(s);
         fetchPrayerTimes();
       }, err => {
-        statusEl.textContent = tr("Location denied or failed ({0}). Allow location for this site.", err.code);
-      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 600000 });
+        statusEl.textContent = tr(err.code === 1 ? "Location is not allowed for this site. Allow it in your browser settings, or tap “Use Istanbul”."
+          : "Your location could not be found. Try again, or tap “Use Istanbul”.");
+      }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
     }
 
     document.getElementById("locateBtn").onclick = locate;
     document.getElementById("istanbulBtn").onclick = () => {
+      noteFirstUse();
       const s = loadPrayerSettings();
-      s.lat = 41.0082;
-      s.lon = 28.9784;
+      s.lat = ISTANBUL.lat;
+      s.lon = ISTANBUL.lon;
       s.placeLabel = "Istanbul";
       s.placeAt = Date.now();
       savePrayerSettings(s);
@@ -1596,7 +1639,7 @@
         if ("serviceWorker" in navigator) {
           const reg = await navigator.serviceWorker.getRegistration();
           if (reg && reg.showNotification) {
-            await reg.showNotification(title, { body, tag: title, icon: "icons/icon-192.png" });
+            await reg.showNotification(title, { body, tag: title + " " + todayISO(), icon: "icons/icon-192.png" });
             return;
           }
         }
@@ -1684,7 +1727,16 @@
      */
     function countsInLedger(date) {
       const L = loadLedger();
+      const start = accountabilityStart(L);
+      if (start && parseYMD(date || todayISO()) < start) return false; // not owed yet, so nothing to pay
       return !(parseStartedPraying(L.startedPraying) && L.trackingStartedAt && (date || todayISO()) <= L.trackingStartedAt);
+    }
+    /** Tracking starts today: days up to now are credited by the month, so their ticks must not lower the debt again. */
+    function startTracking(L) {
+      L.trackingStartedAt = todayISO();
+      if (!parseStartedPraying(L.startedPraying)) return;
+      L.onTime = 0;
+      L.makeup = L.qadaRegistered | 0; // qada entered by hand still counts
     }
     function saveLedger(L) { localStorage.setItem(LEDGER_KEY, JSON.stringify(L)); }
 
@@ -1786,7 +1838,8 @@
       // Live tracking: day AFTER trackingStartedAt → today (only once Calculate was pressed).
       let activeDays = 0;
       if (trackDate) {
-        const liveStart = new Date(trackDate.getFullYear(), trackDate.getMonth(), trackDate.getDate() + 1);
+        const next = new Date(trackDate.getFullYear(), trackDate.getMonth(), trackDate.getDate() + 1);
+        const liveStart = next < start ? start : next; // nothing is owed before accountability
         if (liveStart <= today) activeDays = daysBetween(liveStart, today);
       }
       const activeOwed = activeDays * RAKATS_PER_DAY;
@@ -1815,16 +1868,16 @@
         const via = L.puberty
           ? tr("exact accountability date")
           : tr("birthday + age {0}", (Number.isFinite(ageVal) && ageVal > 0) ? ageVal : 15);
-        accHint.textContent = tr("Accountability start: {0} ({1}).", toDayKey(acc), via);
+        accHint.textContent = tr("Accountability start: {0} ({1}).", longDate(toDayKey(acc)), via);
       } else {
         accHint.textContent = tr("Set birthday (with age at puberty) or an exact accountability date.");
       }
       if (!L.startedPraying) {
-        hintEl.textContent = tr("Not set — counting from accountability start (previous behavior). Set month–year so years before you started praying stay red historical debt; days after that until Calculate are assumed covered.");
+        hintEl.textContent = tr("Not set — counting from accountability start. Set month–year so years before you started praying stay red historical debt; days after that until Calculate are assumed covered.");
       } else if (!L.trackingStartedAt) {
         hintEl.textContent = tr("Started praying set. Press Save & calculate to credit days from that month through today as already prayed, keep historical debt red, and start live miss tracking from tomorrow. Saving again later keeps your counters.");
       } else {
-        hintEl.textContent = tr("Historical red = accountability → day before started praying. Assumed covered = started praying → {0}. Live misses = after that date.", L.trackingStartedAt);
+        hintEl.textContent = tr("Historical red = accountability → day before started praying. Assumed covered = started praying → {0}. Live misses = after that date.", longDate(L.trackingStartedAt));
       }
       document.getElementById("restartTrackingBtn").hidden =
         !(L.trackingStartedAt && parseStartedPraying(L.startedPraying)); // without that month nothing would be credited
@@ -1844,7 +1897,7 @@
       const trackHint = document.getElementById("trackingStartHint");
       if (c.hasStartedPraying && c.trackingStartedAt) {
         trackHint.textContent = tr("Tracking started: {0}. Assumed covered {1} days ({2} rakats). Live window: {3} days.",
-          c.trackingStartedAt, c.assumedDays, c.assumed, c.activeDays);
+          longDate(c.trackingStartedAt), c.assumedDays, c.assumed, c.activeDays);
       } else if (c.hasStartedPraying) {
         trackHint.textContent = tr("Not yet calculated — preview credits started-praying days through today as assumed covered. Press Save & calculate to lock tracking start.");
       } else {
@@ -1898,15 +1951,23 @@
         };
       });
       const sum = pendingQadaRakats(pending);
-      const daysEq = (sum / RAKATS_PER_DAY_LEDGER).toFixed(sum % RAKATS_PER_DAY_LEDGER === 0 ? 0 : 2);
+      const daysEq = (sum / RAKATS_PER_DAY_LEDGER).toLocaleString(LANG === "tr" ? "tr-TR" : "en-GB", { maximumFractionDigits: 2 });
       document.getElementById("qadaSummary").innerHTML =
         tr("Pending: <strong>{0} rakats</strong> (~{1} days). Register adds to made-up (orange) and pays oldest red debt first.", sum, daysEq);
       document.getElementById("statQadaRegistered").textContent = String(L.qadaRegistered|0);
     }
     ["bday", "puberty", "pubertyAge", "startedPraying"].forEach(id =>
       document.getElementById(id).addEventListener("input", () => { document.getElementById("panel-ledger").dataset.editing = "1"; }));
+    // The exact date wins over the age, so a newly typed age has to clear it.
+    document.getElementById("pubertyAge").addEventListener("input", () => { document.getElementById("puberty").value = ""; });
+    function ledgerMsg(text) {
+      const el = document.getElementById("ledgerMsg");
+      el.hidden = !text;
+      el.textContent = text;
+    }
     document.getElementById("saveLedgerBtn").onclick = () => {
       delete document.getElementById("panel-ledger").dataset.editing;
+      ledgerMsg("");
       const L = loadLedger();
       L.bday = document.getElementById("bday").value;
       L.puberty = document.getElementById("puberty").value;
@@ -1914,17 +1975,17 @@
       L.pubertyAge = (Number.isFinite(ageRaw) && ageRaw > 0) ? ageRaw : 15;
       L.startedPraying = document.getElementById("startedPraying").value || "";
       if (L.startedPraying && !parseStartedPraying(L.startedPraying)) {
-        document.getElementById("ledgerHint").textContent = tr("Write the month you started praying as year-month, e.g. 2015-03.");
+        ledgerMsg(tr("Write the month you started praying as year-month, e.g. 2015-03."));
         return;
       }
       if (!L.bday && !L.puberty) {
-        document.getElementById("ledgerHint").textContent = tr("Enter birthday or an accountability start date.");
+        ledgerMsg(tr("Enter birthday or an accountability start date."));
         return;
       }
       // Saving only updates the dates; historical debt is derived from them.
       // Counters and the tracking start are kept, so editing a birthday never
       // erases history. The first save starts live tracking from today.
-      if (!L.trackingStartedAt) L.trackingStartedAt = todayISO();
+      if (!L.trackingStartedAt) startTracking(L);
       saveLedger(L);
       syncLedgerUI();
     };
@@ -2360,17 +2421,18 @@
         const items = byDate[d].map(r => {
           const cls = r.status === "on-time" ? "on-time" : (r.status === "missed" ? "missed" : "late");
           const statusColor = cls === "on-time" ? "var(--ok)" : (cls === "missed" ? "var(--danger)" : "#fb923c");
-          const when = r.completedAt ? new Date(r.completedAt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
+          const when = r.completedAt ? new Date(r.completedAt).toLocaleTimeString(LANG === "tr" ? "tr-TR" : "en-GB", {hour:"2-digit",minute:"2-digit"}) : "";
+          const doneDay = r.completedAt ? toDayKey(new Date(r.completedAt)) : "";
           var label = escHtml(itemLabel(r));
           var isBrush = r.prayer === "brush-am" || r.prayer === "brush-pm";
           var metaLine = escHtml((isBrush ? habitArchiveMeta(r) : tr("Athan {0}", r.time || "")) +
-            (when && r.status !== "missed" ? tr(" · done {0}", when) : "") +
+            (when && r.status !== "missed" ? tr(" · done {0}", (doneDay !== r.date ? longDate(doneDay) + " " : "") + when) : "") +
             (!isBrush && (r.rakats|0) > 0 ? tr(" · {0} rakats", r.rakats|0) : ""));
           return '<div class="arch-item ' + cls + '"><div><div class="label">' + label +
             '</div><div class="meta">' + metaLine + '</div></div><div class="meta" style="color:' + statusColor + ';font-weight:650">' +
-            tr(cls.replace("-", " ")) + '</div></div>';
+            tr(isBrush && cls !== "on-time" ? (cls === "missed" ? "not done" : "done late") : cls.replace("-", " ")) + '</div></div>';
         }).join("");
-        return '<div class="arch-day"><h3>' + escHtml(d) + "</h3>" + items + "</div>";
+        return '<div class="arch-day"><h3>' + escHtml(longDate(d)) + "</h3>" + items + "</div>";
       }).join("");
       document.getElementById("archiveHint").textContent = tr("{0} archived · grouped by due date", rows.length);
     }
@@ -2522,8 +2584,19 @@
       if (id === "brush-pm") return dateAt(date, t.Fajr || "05:00", 1);
       return null;
     }
+    function closedBeforeFirstUse(name, date) {
+      const at = localStorage.getItem(FIRST_USE_KEY);
+      return !!at && salahWindowEnd(name, date) <= new Date(at);
+    }
+    const FIRST_USE_KEY = "todo-app-first-use-v1"; // this device only
+    /** First place ever set here, with no records and no account: today's earlier salah were not the app's to track. */
+    function noteFirstUse() {
+      if (localStorage.getItem(FIRST_USE_KEY) || localStorage.getItem("todo-app-owner-v1")) return;
+      if (loadPrayerSettings().lat != null || loadArchive().length || load().some(it => it.kind === "prayer")) return;
+      localStorage.setItem(FIRST_USE_KEY, new Date().toISOString());
+    }
     function closedBeforeReset(id, date) {
-      const at = localStorage.getItem(RESET_KEY);
+      const at = [localStorage.getItem(RESET_KEY), localStorage.getItem(FIRST_USE_KEY)].filter(Boolean).sort().pop();
       if (!at) return false;
       const end = autoWindowEnd(id, date || todayISO());
       return !!end && end <= new Date(at);
@@ -2621,7 +2694,7 @@
       L.puberty = puberty;
       L.pubertyAge = year - birth.getFullYear();
       L.startedPraying = document.getElementById("onboardStartedPraying").value || "";
-      L.trackingStartedAt = today;
+      startTracking(L);
       saveLedger(L);
       syncLedgerUI();
       veliSheet.close();
@@ -3290,6 +3363,10 @@
         return data;
       }
 
+      function noConnection(e) {
+        return navigator.onLine === false || /failed to fetch|networkerror|load failed|network request failed/i.test(String(e && e.message || e));
+      }
+      const OFFLINE_TEXT = "No connection. Your data is on this device and will sync when you are back online.";
       function scheduleCloudSave() {
         if (!currentUser || !syncReady || applyingCloud) return;
         unsaved = true;
@@ -3299,7 +3376,8 @@
           pushLocalToCloud().catch((e) => {
             unsaved = true; // tried again when the connection or the app comes back
             console.warn("Cloud save failed:", e);
-            setStatus(tr("Could not save to your account: {0}. It will be tried again.", e.message || e), "err");
+            setStatus(noConnection(e) ? tr(OFFLINE_TEXT)
+              : tr("Could not save to your account: {0}. It will be tried again.", e.message || e), noConnection(e) ? "" : "err");
           });
         }, 800);
       }
@@ -3456,7 +3534,8 @@
         } catch (e) {
           console.error(e);
           const msg = String(e && e.message || e);
-          setStatus(/timed out|zaman aşımı/i.test(msg)
+          if (noConnection(e)) setStatus(tr(OFFLINE_TEXT));
+          else setStatus(/timed out|zaman aşımı/i.test(msg)
             ? tr("Cloud sync timed out — using this device’s data")
             : tr("Cloud sync error: {0}", msg), "err");
         } finally {
@@ -3534,7 +3613,7 @@
         if (error) {
           console.error(error);
           setStatus(
-            error.message || tr("Google sign-in failed. Please try again in a moment."),
+            noConnection(error) ? tr("No connection. Try again when you are online.") : tr("Google sign-in failed. Please try again in a moment."),
             "err"
           );
         }

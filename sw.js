@@ -1,6 +1,6 @@
 // Service worker: makes the app installable, keeps a fallback copy for
 // offline use, and shows athan notifications (and future web push).
-const CACHE = "todo-app-v3";
+const CACHE = "todo-app-v4";
 const SHELL = ["./", "index.html", "yol.html", "supabase.min.js", "manifest.webmanifest", "privacy.html", "icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
@@ -13,7 +13,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("todo-app-") && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

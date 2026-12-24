@@ -38,14 +38,7 @@ h2{font:600 13px var(--display);letter-spacing:.02em;color:var(--ink-2);margin:2
 .note{font-size:13px;color:var(--ink-2);line-height:1.55;padding:14px 16px}
 .note b{color:var(--ink)}
 a{color:var(--accent)}
-tv-ticker-tape,tv-mini-chart{display:block;width:100%;height:100%}
-:root{--tv-widget-background-color:transparent;--tv-widget-text-color:#f5f2f3;--tv-widget-price-text-color:#f5f2f3;--tv-widget-scales-font-color:#8f8689;
-  --tv-widget-accent-color:#45b8a8;--tv-widget-font-family:"IBM Plex Sans",system-ui,sans-serif;
-  --tv-widget-positive-color:#4cc46c;--tv-widget-positive-area-top-color:rgba(76,196,108,.28);--tv-widget-positive-area-bottom-color:rgba(76,196,108,0);
-  --tv-widget-negative-color:#f07a6e;--tv-widget-negative-area-top-color:rgba(240,122,110,.28);--tv-widget-negative-area-bottom-color:rgba(240,122,110,0);
-  --tv-widget-popup-background-color:#262223;--tv-widget-tooltip-background-color:#262223;--tv-widget-tooltip-text-color:#f5f2f3}
-.tradingview-widget-container,.tradingview-widget-container__widget{height:100%;width:100%}
-.tradingview-widget-copyright{display:none}
+iframe{display:block;width:100%;height:100%;border:0;color-scheme:light} /* a dark scheme here would paint the see-through frames white */
 @media (max-width:900px){.grid2{grid-template-columns:1fr}}
 @media (max-width:760px){
   .wrap{padding:8px 10px 28px}
@@ -92,18 +85,14 @@ tv-ticker-tape,tv-mini-chart{display:block;width:100%;height:100%}
 </div>
 <script>
 (function(){
-  const BASE = {colorTheme:"dark", isTransparent:true, locale:"tr"};
-  function tv(host, name, cfg){
-    host.innerHTML = "";
-    const box = document.createElement("div"); box.className = "tradingview-widget-container";
-    const inner = document.createElement("div"); inner.className = "tradingview-widget-container__widget";
-    box.appendChild(inner);
-    const s = document.createElement("script");
-    s.type = "text/javascript"; s.async = true;
-    s.src = "https://s3.tradingview.com/external-embedding/embed-widget-" + name + ".js";
-    s.text = JSON.stringify(cfg);
-    box.appendChild(s);
-    host.appendChild(box);
+  // Widgets are plain frames on TradingView's own address, never scripts on ours:
+  // this site also holds people's mevazin records, which outside code must not reach.
+  function tv(host, name, cfg, title){
+    const f = document.createElement("iframe");
+    f.title = title;
+    f.src = "https://www.tradingview-widget.com/embed-widget/" + name + "/?locale=tr#" +
+      encodeURIComponent(JSON.stringify(Object.assign({colorTheme:"dark", isTransparent:true, width:"100%", height:"100%", utm_medium:"widget", utm_campaign:name}, cfg)));
+    host.replaceChildren(f);
   }
   const SYMS = [
     {s:"FX_IDC:USDTRY", t:"USD/TRY"},
@@ -114,28 +103,16 @@ tv-ticker-tape,tv-mini-chart{display:block;width:100%;height:100%}
     {s:"BINANCE:BTCUSDT", t:"Bitcoin"}
   ];
 
-  function wc(name){
-    const add = loc => { const sc = document.createElement("script"); sc.type = "module";
-      sc.src = "https://www.tradingview-widget.com/w/" + loc + "/tv-" + name + ".js";
-      if (loc !== "en") sc.onerror = () => add("en");
-      document.head.appendChild(sc); };
-    add("tr");
-  }
   const TAPE = SYMS.concat([{s:"FX:EURUSD",t:"EUR/USD"},{s:"OANDA:XAGUSD",t:"Gümüş"},{s:"BINANCE:ETHUSDT",t:"Ethereum"}]);
-  const tape = document.createElement("tv-ticker-tape");
-  tape.setAttribute("symbols", TAPE.map(x => x.s).join(","));
-  tape.setAttribute("theme", "dark"); tape.setAttribute("transparent", ""); tape.setAttribute("item-size", "compact");
-  document.getElementById("w-tape").appendChild(tape);
-  wc("ticker-tape");
+  tv(document.getElementById("w-tape"), "ticker-tape", {
+    symbols: TAPE.map(x => ({proName:x.s, title:x.t})), displayMode:"compact", showSymbolLogo:true
+  }, "Fiyat şeridi");
 
   const tiles = document.getElementById("tiles");
   SYMS.forEach(x => {
     const d = document.createElement("div"); d.className = "tile"; tiles.appendChild(d);
-    const m = document.createElement("tv-mini-chart");
-    m.setAttribute("symbol", x.s); m.setAttribute("theme", "dark"); m.setAttribute("transparent", "");
-    d.appendChild(m);
+    tv(d, "mini-symbol-overview", {symbol:x.s, dateRange:"1D", autosize:true}, x.t);
   });
-  wc("mini-chart");
 
   const chartHost = document.getElementById("w-chart"), tabs = document.getElementById("tabs");
   function chart(sym){
@@ -144,7 +121,7 @@ tv-ticker-tape,tv-mini-chart{display:block;width:100%;height:100%}
       backgroundColor:"#1d1a1b", gridColor:"rgba(255,255,255,0.06)",
       hide_side_toolbar:true, hide_top_toolbar:false, allow_symbol_change:true, save_image:false, calendar:false,
       withdateranges:true, support_host:"https://www.tradingview.com"
-    });
+    }, "Grafik");
     [...tabs.children].forEach(b => b.setAttribute("aria-selected", b.dataset.s === sym));
   }
   SYMS.forEach(x => {

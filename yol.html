@@ -615,6 +615,8 @@ const UI = {
 /* ---------- state & storage ---------- */
 // Inside mevazin the Prayers tab owns salah tracking. This page keeps no prayer marks at all (U7, 16/12/2026); EMBED is still used by notifyAct().
 const EMBED = new URLSearchParams(location.search).has("embed");
+const askedLang = new URLSearchParams(location.search).get("lang");
+const deviceLang = () => (askedLang==="tr"||askedLang==="en") ? askedLang : ((navigator.languages&&navigator.languages[0])||navigator.language||"").toLowerCase().startsWith("tr")?"tr":"en";
 const PFX="kurb-yolu:", LSK=PFX+"v1", MK=PFX+"marks", BK=PFX+"backup";
 const pad=n=>String(n).padStart(2,"0");
 const dayKey = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
@@ -762,7 +764,13 @@ function resetLocal(){
 
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
-const lang = () => S.profile.lang==="tr"?"tr":"en";
+// Inside mevazin there is one language button, in the app's header.
+const FIXED_LANG = EMBED && (askedLang==="tr"||askedLang==="en");
+const lang = () => (FIXED_LANG ? askedLang : S.profile.lang)==="tr"?"tr":"en";
+if(EMBED){ // inside mevazin there is no Guide and no Claude storage
+  UI.privateNote={tr:"Bu cihazda saklanır; mevazin'e giriş yaptıysan hesabında da tutulur. Onu yalnız sen okuyabilirsin.",en:"Kept on this device; also in your mevazin account if you are signed in. Only you can read it."};
+  UI.dataNote={tr:"Önceki günler bu cihazda tutulur ve uygulama onları kendiliğinden silmez; tarayıcı yer bulamazsa bir uyarı görürsün. Nerede tutulur: bu cihaz; mevazin'e giriş yaptıysan hesabın; indirdiğin dosyalar. Mezhebin hassas dinî bir veridir. Uygulama kendi tuttuklarını siler; daha önce indirdiğin dosyalar uygulama içinden silinemez.",en:"Earlier days stay on this device and the app does not prune them; if the browser runs out of space you will see a warning. Where it is kept: this device; your mevazin account if you are signed in; files you download. Your school is sensitive religious data. The app deletes what it keeps; files you downloaded earlier cannot be erased from inside the app."};
+}
 const T = o => (o && typeof o==="object" && ("tr" in o||"en" in o)) ? (o[lang()] ?? o.en) : o;
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function toast(msg){const d=document.createElement("div");d.className="toast";d.setAttribute("aria-hidden","true");d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),2200);const lv=$("#live");if(lv){lv.textContent="";setTimeout(()=>lv.textContent=msg,30);}}
@@ -1076,7 +1084,7 @@ function openSettings(){
     <label class="row small"><input type="checkbox" id="fRecall"${p.recall?" checked":""}> ${T(UI.recallToggle)}</label>
     ${anyEligible()?"":`<p class="small muted">${T(UI.recallNone)}</p>`}
     <label class="row small"><input type="checkbox" id="fStart"${p.startHere?" checked":""}> ${T(UI.startHereToggle)}</label>
-    ${p.langManual?`<button class="btn quiet" type="button" id="langDevice">${T(UI.langDevice)}</button>`:""}
+    ${p.langManual&&!FIXED_LANG?`<button class="btn quiet" type="button" id="langDevice">${T(UI.langDevice)}</button>`:""}
     <button class="btn" type="button" id="saveProfile">${T(UI.save)}</button>
     <details class="card flat"><summary><b>${T(UI.aboutPilot)}</b></summary><ul class="principles small" style="margin-top:8px">${UI.introList[lang()].map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>
     <div class="card flat stack"><h3>${T(UI.principlesT)}</h3><ul class="principles small">${UI.principles[lang()].map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
@@ -1123,6 +1131,7 @@ function renderAll(){
   withFocus(()=>{
     document.documentElement.lang=lang();
     $("#appSub").textContent=T(UI.sub);
+    $("#langBtn").hidden=FIXED_LANG;
     $("#langBtn").textContent=lang()==="tr"?"EN":"TR";
     $("#langBtn").setAttribute("aria-label",lang()==="tr"?"Switch to English":"Türkçeye geç");
     $("#setBtn").textContent=T(UI.settings);
@@ -1300,8 +1309,6 @@ async function wipeAll(){
 }
 
 /* ---------- boot ---------- */
-const askedLang = new URLSearchParams(location.search).get("lang");
-const deviceLang = () => (askedLang==="tr"||askedLang==="en") ? askedLang : ((navigator.languages&&navigator.languages[0])||navigator.language||"").toLowerCase().startsWith("tr")?"tr":"en";
 applyLoaded(lsGet(LSK));
 marksLoad();
 if(!S.profile.langManual) S.profile.lang = deviceLang();
