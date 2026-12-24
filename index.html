@@ -101,7 +101,11 @@
       background: transparent; padding: 0; flex-shrink: 0; cursor: pointer;
     }
     li.done .check { border-color: var(--ok); background: var(--ok); }
+    .undo { color: var(--accent) !important; font-weight: 650; }
     .del { color: var(--danger); font-size: 18px; line-height: 1; }
+    .earlier { margin-top: 16px; }
+    .earlier summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; font-weight: 600; padding: 10px 4px; }
+    .earlier ul { margin-top: 6px; }
     .empty { color: var(--muted); text-align: center; padding: 32px 8px; display: block; }
     .hint { color: var(--muted); font-size: 0.85rem; margin-top: 16px; text-align: center; }
     .timer-card, .prayer-card {
@@ -244,7 +248,7 @@
   </div>
 
   <div class="tabs">
-    <button type="button" id="tab-todo" class="active">Todos</button>
+    <button type="button" id="tab-todo" class="active" aria-current="page">Todos</button>
     <button type="button" id="tab-tabata">Tabata</button>
     <button type="button" id="tab-prayers">Prayers</button>
     <button type="button" id="tab-ledger">Ledger</button>
@@ -254,10 +258,14 @@
 
   <section id="panel-todo" class="panel active">
     <form class="row" id="form">
-      <input id="input" type="text" placeholder="Add a task" autocomplete="off" enterkeyhint="done" />
+      <input id="input" type="text" placeholder="Add a task" aria-label="Add a task" autocomplete="off" enterkeyhint="done" />
       <button class="primary" type="submit">Add</button>
     </form>
     <ul id="list"></ul>
+    <details id="earlierBox" class="earlier" hidden>
+      <summary id="earlierSummary"></summary>
+      <ul id="earlierList"></ul>
+    </details>
   </section>
 
   <section id="panel-tabata" class="panel">
@@ -396,7 +404,7 @@
     <iframe id="yolFrame" title="Kurb Yolu" data-src="yol.html?embed=1"></iframe>
   </section>
 
-  <p class="hint">Without login, data stays on this device. With login, it syncs to your account. Prayer times still come from Aladhan.</p>
+  <p class="hint">Without login, data stays on this device. With login, it syncs to your account. Prayer times still come from Aladhan. <a href="privacy.html" style="color:var(--accent)">Privacy</a></p>
 
   <script>
     const KEY = "todo-app-v3";
@@ -404,6 +412,7 @@
     const PRAYER_NAMES = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
     // Witr is its own checkable item (wajib in the Hanafi school, part of the 20/day ledger).
     const SALAH_RAKATS = { Fajr: 2, Dhuhr: 4, Asr: 4, Maghrib: 3, Isha: 4, Witr: 3 };
+    const SALAH_ORDER = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha", "Witr"];
     const listEl = document.getElementById("list");
     const form = document.getElementById("form");
     const input = document.getElementById("input");
@@ -478,7 +487,8 @@
       if (!date || !id) return;
       const map = parseDoneMapJson(localStorage.getItem(doneKey));
       map[date] = map[date] || [];
-      if (!map[date].includes(id)) map[date].push(id);
+      if (map[date].includes(id)) return;
+      map[date].push(id);
       localStorage.setItem(doneKey, JSON.stringify(map));
     }
     /** Drop auto todos already marked done for their date (after cloud restore). Never removes undoned salah/habits. */
@@ -513,10 +523,14 @@
       for (const k of Object.keys(map)) if (map[k] < cutoff) delete map[k];
       localStorage.setItem(DELETED_KEY, JSON.stringify(map));
     }
-    /** Union of two todo lists by stable key, minus deleted ones. Local copy wins for the same key. */
+    /**
+     * Union of two todo lists by stable key, minus deleted ones. For the same key the copy
+     * changed last (`at`, set when a todo is ticked) wins; without a time this device's copy wins.
+     */
     function mergeTodoLists(localItems, cloudItems, deleted) {
       const del = deleted || {};
       const localKeys = new Set((localItems || []).map(todoFocusKey));
+      const cloudByKey = new Map((cloudItems || []).filter(Boolean).map(it => [todoFocusKey(it), it]));
       // Items only the other device has (usually new ones) go on top, like a fresh add.
       const cloudOnly = (cloudItems || []).filter(it => it && !localKeys.has(todoFocusKey(it)));
       const out = [];
@@ -526,9 +540,36 @@
         const k = todoFocusKey(it);
         if (seen.has(k) || del[k]) continue;
         seen.add(k);
-        out.push(it);
+        const other = cloudByKey.get(k);
+        out.push(other && (other.at || 0) > (it.at || 0) ? other : it);
       }
       return out;
+    }
+    /**
+     * Open salah/habit todos that were already finished or deleted, here or on another device:
+     * a completed archive row, a completion award or a recorded delete is the evidence.
+     * They are marked done, so they leave the list and can't be ticked (and counted) twice.
+     */
+    function settleAutoTodos() {
+      const del = loadDeleted();
+      for (const it of load()) {
+        if (!it || it.done || !it.date) continue;
+        if (it.kind === "prayer" && it.prayer) {
+          if (del[todoFocusKey(it)] || isAutoCompleted(it.date, it.prayer)) recordDoneId("todo-app-prayer-done-v1", it.date, it.prayer);
+        } else if (it.kind === "habit" && it.habitId) {
+          if (del[todoFocusKey(it)] || isAutoCompleted(it.date, it.habitId)) recordDoneId("todo-app-habit-done-v1", it.date, it.habitId);
+        }
+      }
+      // A delete also has to stop the todo from being added again when it is not in the list.
+      for (const k of Object.keys(del)) {
+        const m = k.match(/^(prayer|habit):(\d{4}-\d{2}-\d{2}):(.+)$/);
+        if (m) recordDoneId(m[1] === "prayer" ? "todo-app-prayer-done-v1" : "todo-app-habit-done-v1", m[2], m[3]);
+      }
+    }
+    function isAutoCompleted(date, id) {
+      const status = statusFromVeliAwards(loadVeli().awarded, date, id);
+      if (status === "on-time" || status === "late") return true;
+      return loadArchive().some(r => r && r.date === date && r.prayer === id && (r.status === "on-time" || r.status === "late"));
     }
 
     function load() {
@@ -560,25 +601,99 @@
         if (item.done) return;
         const opt = document.createElement("option");
         opt.value = todoFocusKey(item);
-        opt.textContent = item.text;
+        const day = item.kind === "prayer" ? dayLabel(item.date) : "";
+        opt.textContent = item.text + (day ? " (" + day + ")" : "");
         focusSel.appendChild(opt);
       });
       if ([...focusSel.options].some(o => o.value === cur)) focusSel.value = cur;
     }
 
+    /** "" for today, "Yesterday", else e.g. "Sun 20 Dec". */
+    function dayLabel(date) {
+      const today = todayISO();
+      if (!date || date === today) return "";
+      const d = parseYMD(date);
+      if (!d) return "";
+      const now = new Date();
+      if (toDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)) === date) return "Yesterday";
+      const opts = { weekday: "short", day: "numeric", month: "short" };
+      if (d.getFullYear() !== now.getFullYear()) opts.year = "numeric";
+      return new Intl.DateTimeFormat("en-GB", opts).format(d);
+    }
+    /** A salah from an earlier day whose time has fully passed (last night's Isha stays current until Fajr). */
+    function isEarlierSalah(item) {
+      return item.kind === "prayer" && !item.done && !!item.date && item.date < todayISO() &&
+        new Date() >= salahWindowEnd(item.prayer, item.date);
+    }
+    const earlierBox = document.getElementById("earlierBox");
+    const earlierList = document.getElementById("earlierList");
+    let renderedDay = "";
+
+    // A ticked salah or brush waits this long before it is recorded, so it can be undone.
+    const UNDO_MS = 5000;
+    const pendingTicks = new Map();
+    function commitTick(key) {
+      const p = pendingTicks.get(key);
+      if (!p) return;
+      clearTimeout(p.timer);
+      pendingTicks.delete(key);
+      toggleTodo(key, p.at);
+    }
+    function commitAllTicks() { [...pendingTicks.keys()].forEach(commitTick); }
+    window.addEventListener("pagehide", commitAllTicks);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") commitAllTicks(); });
+
+    /** Tick or untick one todo, on the list as it is now (another tab or a sync may have changed it). */
+    function toggleTodo(key, atMs) {
+      const items = load();
+      const i = items.findIndex(it => it && todoFocusKey(it) === key);
+      if (i < 0) { render(); return; }
+      const doneAt = new Date(atMs || Date.now()).toISOString();
+      const was = items[i].done;
+      items[i].done = !was;
+      items[i].at = Date.now();
+      if (items[i].kind === "prayer") {
+        // Already completed for that day (ticked on another device): never count it twice.
+        const counted = isAutoCompleted(items[i].date || todayISO(), items[i].prayer);
+        const r = counted || !countsInLedger(items[i].date) ? 0 : (SALAH_RAKATS[items[i].prayer] || 0);
+        const L = loadLedger();
+        if (!was && items[i].done) L.onTime = (L.onTime|0) + r;
+        if (was && !items[i].done) L.onTime = Math.max(0, (L.onTime|0) - r);
+        saveLedger(L);
+        if (!was && items[i].done) {
+          const st = completionStatus(items[i].prayer, items[i].time, doneAt, items[i].date);
+          archivePrayer(items[i], st, doneAt);
+          if (st === "late") {
+            const L2 = loadLedger();
+            L2.onTime = Math.max(0, (L2.onTime|0) - r);
+            L2.makeup = (L2.makeup|0) + r;
+            saveLedger(L2);
+          }
+          const d = items[i].date || todayISO();
+          recordDoneId("todo-app-prayer-done-v1", d, items[i].prayer);
+          recordUnsavedTick(d, items[i].prayer, st === "late" ? "makeup" : "onTime", r);
+          items.splice(i, 1);
+        }
+      } else if (items[i].kind === "habit" && !was && items[i].done) {
+        archivePrayer({
+          prayer: items[i].habitId,
+          text: items[i].text,
+          time: items[i].time,
+          date: items[i].date
+        }, "on-time", doneAt);
+        const d = items[i].date || todayISO();
+        recordDoneId("todo-app-habit-done-v1", d, items[i].habitId);
+        items.splice(i, 1);
+      }
+      save(items); render();
+    }
+
     function render() {
       const items = load();
       const frag = document.createDocumentFragment();
-      if (!items.length) {
-        const empty = document.createElement("li");
-        empty.className = "empty";
-        empty.textContent = "No tasks yet";
-        frag.appendChild(empty);
-        listEl.replaceChildren(frag);
-        fillFocus();
-        return;
-      }
-      items.forEach((item, i) => {
+      const earlier = [];
+      renderedDay = todayISO();
+      items.forEach((item) => {
         const li = document.createElement("li");
         if (item.done) li.classList.add("done");
         if (item.kind === "prayer") li.classList.add("prayer-item");
@@ -586,47 +701,26 @@
         const check = document.createElement("button");
         check.type = "button";
         check.className = "check";
+        const tickKey = todoFocusKey(item);
+        const waiting = pendingTicks.has(tickKey);
+        if (waiting) li.classList.add("done");
         check.onclick = () => {
-          const was = items[i].done;
-          items[i].done = !was;
-          if (items[i].kind === "prayer") {
-            const r = SALAH_RAKATS[items[i].prayer] || 0;
-            const L = loadLedger();
-            if (!was && items[i].done) L.onTime = (L.onTime|0) + r;
-            if (was && !items[i].done) L.onTime = Math.max(0, (L.onTime|0) - r);
-            saveLedger(L);
-            if (!was && items[i].done) {
-              const st = completionStatus(items[i].prayer, items[i].time, new Date().toISOString(), items[i].date);
-              archivePrayer(items[i], st);
-              if (st === "late") {
-                const L2 = loadLedger();
-                L2.onTime = Math.max(0, (L2.onTime|0) - r);
-                L2.makeup = (L2.makeup|0) + r;
-                saveLedger(L2);
-              }
-              const d = items[i].date || todayISO();
-              recordDoneId("todo-app-prayer-done-v1", d, items[i].prayer);
-              items.splice(i, 1);
-            }
-          } else if (items[i].kind === "habit" && !was && items[i].done) {
-            archivePrayer({
-              prayer: items[i].habitId,
-              text: items[i].text,
-              time: items[i].time,
-              date: items[i].date
-            }, "on-time");
-            const d = items[i].date || todayISO();
-            recordDoneId("todo-app-habit-done-v1", d, items[i].habitId);
-            items.splice(i, 1);
+          // Salah and brush leave the list for good once recorded, so a slip gets a few seconds to be undone.
+          if ((item.kind === "prayer" || item.kind === "habit") && !item.done) {
+            if (waiting) { clearTimeout(pendingTicks.get(tickKey).timer); pendingTicks.delete(tickKey); }
+            else pendingTicks.set(tickKey, { at: Date.now(), timer: setTimeout(() => commitTick(tickKey), UNDO_MS) });
+            render();
+            return;
           }
-          save(items); render();
+          toggleTodo(tickKey);
         };
         const span = document.createElement("span");
         span.textContent = item.text;
         if (item.kind === "prayer" && item.time) {
           const sub = document.createElement("span");
           sub.className = "sub";
-          sub.textContent = "Athan " + item.time;
+          const day = dayLabel(item.date);
+          sub.textContent = (day ? day + " · " : "") + "Athan " + item.time;
           span.appendChild(sub);
         } else if (item.kind === "habit" && item.time) {
           const sub = document.createElement("span");
@@ -636,7 +730,8 @@
           const endName = item.habitId === "brush-pm" ? "Fajr" : "Dhuhr";
           const endTime = hs.lastDate === todayISO() && hs.times && hs.times[endName]
             ? " · until " + endName + " " + hs.times[endName] : "";
-          sub.textContent = "Due " + boundary + " " + item.time + endTime;
+          const day = dayLabel(item.date);
+          sub.textContent = (day ? day + " · " : "") + "Due " + boundary + " " + item.time + (day ? "" : endTime);
           span.appendChild(sub);
         }
         const del = document.createElement("button");
@@ -644,15 +739,18 @@
         del.className = "ghost del";
         del.textContent = "×";
         del.onclick = () => {
+          const items = load();
+          const i = items.findIndex(x => x && todoFocusKey(x) === tickKey);
+          if (i < 0) { render(); return; }
           const it = items[i];
+          if (pendingTicks.has(tickKey)) { clearTimeout(pendingTicks.get(tickKey).timer); pendingTicks.delete(tickKey); }
           // Auto todos: mark done so inject does not bounce them back (no archive/ledger/veli).
           if (it && it.kind === "prayer" && it.prayer) {
             recordDoneId("todo-app-prayer-done-v1", it.date || todayISO(), it.prayer);
           } else if (it && it.kind === "habit" && it.habitId) {
             recordDoneId("todo-app-habit-done-v1", it.date || todayISO(), it.habitId);
-          } else if (it) {
-            recordDeleted(it);
           }
+          if (it) recordDeleted(it);
           items.splice(i, 1); save(items); render();
         };
         const tabata = document.createElement("button");
@@ -660,18 +758,50 @@
         tabata.className = "ghost";
         tabata.textContent = "⏱";
         tabata.onclick = () => {
-          const key = todoFocusKey(items[i]);
+          const key = tickKey;
           showTab("tabata");
           fillFocus();
           focusSel.value = key;
         };
-        li.append(check, span, tabata, del);
-        frag.appendChild(li);
+        check.setAttribute("aria-label", (item.done ? "Mark not done: " : "Mark done: ") + span.textContent);
+        tabata.setAttribute("aria-label", "Focus timer: " + item.text);
+        del.setAttribute("aria-label", "Delete: " + span.textContent);
+        check.setAttribute("aria-pressed", String(!!item.done || waiting));
+        if (waiting) {
+          const undo = document.createElement("button");
+          undo.type = "button";
+          undo.className = "ghost undo";
+          undo.textContent = "Undo";
+          undo.onclick = check.onclick;
+          li.append(check, span, undo);
+        } else li.append(check, span, tabata, del);
+        if (isEarlierSalah(item)) earlier.push({ li, key: item.date + String(9 - SALAH_ORDER.indexOf(item.prayer)) });
+        else frag.appendChild(li);
       });
+      if (!frag.childNodes.length) {
+        const empty = document.createElement("li");
+        empty.className = "empty";
+        empty.textContent = earlier.length ? "Nothing else for now" : "No tasks yet";
+        frag.appendChild(empty);
+      }
+      const hadFocus = document.activeElement && document.activeElement.closest ? document.activeElement.closest("#panel-todo li") : null;
+      const focusAt = hadFocus ? [...document.querySelectorAll("#panel-todo li")].indexOf(hadFocus) : -1;
       listEl.replaceChildren(frag);
+      // Newest day first, and in prayer order within a day.
+      earlier.sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
+      earlierList.replaceChildren(...earlier.map(e => e.li));
+      earlierBox.hidden = !earlier.length;
+      if (focusAt >= 0) {
+        // Ticking rebuilds the list; keep keyboard and screen reader users where they were.
+        const lis = [...document.querySelectorAll("#panel-todo li")];
+        const btn = lis.length ? lis[Math.min(focusAt, lis.length - 1)].querySelector(".check") : null;
+        if (btn) btn.focus({ preventScroll: true });
+      }
+      document.getElementById("earlierSummary").textContent = "Earlier salah not ticked (" + earlier.length + ")";
       fillFocus();
     }
 
+    const KURB_WIPED_KEY = "todo-app-kurb-wiped-v1";
     // Yol tab: the act you commit to today becomes a todo, ticked when you mark it done there.
     function upsertYolActTodo(m) {
       if (!m || typeof m.date !== "string" || typeof m.text !== "string") return;
@@ -687,7 +817,7 @@
           changed = true;
         } else {
           if (items[i].text !== text) { items[i].text = text; changed = true; }
-          if (m.done && !items[i].done) { items[i].done = true; changed = true; }
+          if (m.done && !items[i].done) { items[i].done = true; items[i].at = Date.now(); changed = true; }
         }
       } else if (i >= 0 && !items[i].done) {
         items.splice(i, 1);
@@ -696,7 +826,10 @@
       if (changed) { save(items); render(); }
     }
     window.addEventListener("message", (e) => {
-      if (e.origin !== location.origin || !e.data || e.data.type !== "mevazin-yol-act") return;
+      if (e.origin !== location.origin || !e.data) return;
+      // "Delete all my data" in the Yol tab: remember when, so another device's copy doesn't bring it back.
+      if (e.data.type === "mevazin-yol-wiped") { localStorage.setItem(KURB_WIPED_KEY, String(Date.now())); return; }
+      if (e.data.type !== "mevazin-yol-act") return;
       upsertYolActTodo(e.data);
     });
 
@@ -714,6 +847,7 @@
     function showTab(name) {
       ["todo", "tabata", "prayers", "ledger", "archive", "yol"].forEach(n => {
         document.getElementById("tab-" + n).classList.toggle("active", n === name);
+        document.getElementById("tab-" + n).setAttribute("aria-current", n === name ? "page" : "false");
         document.getElementById("panel-" + n).classList.toggle("active", n === name);
       });
       document.body.classList.remove("phase-work", "phase-rest");
@@ -863,6 +997,7 @@
     document.getElementById("resetBtn").onclick = () => stopTimer(true);
 
     // Prayers
+    const canNotify = "Notification" in window;
     const statusEl = document.getElementById("prayerStatus");
     const prayerListEl = document.getElementById("prayerList");
     let notified = new Set(JSON.parse(localStorage.getItem("todo-app-athan-notified") || "[]"));
@@ -870,7 +1005,7 @@
     function syncPrayerUI() {
       const s = loadPrayerSettings();
       document.getElementById("autoPrayerTodos").checked = !!s.autoTodos;
-      document.getElementById("athanNotify").checked = !!s.notify;
+      document.getElementById("athanNotify").checked = !!s.notify && canNotify && Notification.permission === "granted";
       document.getElementById("prayerMethod").value = String(s.method || "13");
       if (s.times && s.lastDate === todayISO()) renderPrayerTimes(s);
       else if (s.lat != null) fetchPrayerTimes();
@@ -946,6 +1081,8 @@
       const mins = nowMins != null ? nowMins : (new Date().getHours() * 60 + new Date().getMinutes());
       const due = [];
       for (const name of PRAYER_NAMES) {
+        // Far north in summer Isha can fall after midnight: it then belongs to the night that follows.
+        if (name === "Isha" && toMins(times.Isha) < toMins(times.Maghrib)) continue;
         if (mins >= toMins(times[name])) due.push(name);
       }
       return due;
@@ -986,11 +1123,79 @@
         });
         changed = true;
       }
+      // Before Fajr, last night's Isha and Witr are still due, even if the app was closed when Isha came in.
+      const now = new Date();
+      const nowMins = now.getHours() * 60 + now.getMinutes();
+      const ishaAfterMidnight = toMins(s.times.Isha) < toMins(s.times.Maghrib);
+      if (nowMins < toMins(s.times.Fajr) && (!ishaAfterMidnight || nowMins >= toMins(s.times.Isha))) {
+        const y = toDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+        const doneY = new Set(Array.isArray(doneMap[y]) ? doneMap[y] : []);
+        for (const name of ["Witr", "Isha"]) {
+          if (prayerTodoExists(items, y, name) || doneY.has(name) || isAutoCompleted(y, name) || closedBeforeReset(name, y)) continue;
+          items.unshift({ text: "Salah · " + name, done: false, kind: "prayer", prayer: name, time: s.times.Isha, date: y });
+          changed = true;
+        }
+      }
       // Keep yesterday unchecked Isha until checked; only save/render when something changed
       if (changed) {
         save(items);
         render();
       }
+    }
+
+    // This and next month's times for the saved place, so a new day works without a connection.
+    // Kept on this device only.
+    const TIMES_CACHE_KEY = "todo-app-times-cache-v1";
+    function timesPlaceKey(s) { return s.lat + "|" + s.lon + "|" + (s.method || "13"); }
+    function loadTimesCache(s) {
+      const c = parseDoneMapJson(localStorage.getItem(TIMES_CACHE_KEY));
+      return c.place === timesPlaceKey(s) && c.days && typeof c.days === "object" ? c : { place: timesPlaceKey(s), days: {} };
+    }
+    function pickTimes(t) {
+      const times = {};
+      PRAYER_NAMES.forEach(n => { times[n] = String(t[n] || "").split(" ")[0]; });
+      // Sunrise ends the Fajr window.
+      if (t.Sunrise) times.Sunrise = String(t.Sunrise).split(" ")[0];
+      return PRAYER_NAMES.every(n => /^\d{1,2}:\d{2}$/.test(times[n])) ? times : null;
+    }
+    /** Start a new day from the saved months; the network refresh still follows when online. */
+    function useCachedDay() {
+      const s = loadPrayerSettings();
+      const today = todayISO();
+      if (s.lat == null || (s.lastDate === today && s.times)) return false;
+      const times = loadTimesCache(s).days[today];
+      if (!times) return false;
+      s.times = times;
+      s.lastDate = today;
+      savePrayerSettings(s);
+      return true;
+    }
+    let cachingMonths = false, lastMonthsTry = 0;
+    async function cacheMonths() {
+      const s = loadPrayerSettings();
+      if (s.lat == null || cachingMonths || Date.now() - lastMonthsTry < 10 * 60 * 1000) return;
+      const now = new Date();
+      const cache = loadTimesCache(s);
+      const ahead = toDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7));
+      if (cache.days[ahead]) return;
+      cachingMonths = true;
+      lastMonthsTry = Date.now();
+      try {
+        const days = {};
+        for (const add of [0, 1]) {
+          const m = new Date(now.getFullYear(), now.getMonth() + add, 1);
+          const res = await fetch("https://api.aladhan.com/v1/calendar/" + m.getFullYear() + "/" + (m.getMonth() + 1) +
+            "?latitude=" + s.lat + "&longitude=" + s.lon + "&method=" + (s.method || "13"));
+          const data = await res.json();
+          if (!data || data.code !== 200 || !Array.isArray(data.data)) continue;
+          data.data.forEach((row, i) => {
+            const times = row && row.timings ? pickTimes(row.timings) : null;
+            if (times) days[toDayKey(new Date(m.getFullYear(), m.getMonth(), i + 1))] = times;
+          });
+        }
+        if (Object.keys(days).length) localStorage.setItem(TIMES_CACHE_KEY, JSON.stringify({ place: timesPlaceKey(s), days }));
+      } catch (_) { /* offline: try again another time */ }
+      finally { cachingMonths = false; }
     }
 
     function upsertPrayerTodos(times, date) {
@@ -1013,16 +1218,9 @@
         const res = await fetch(url);
         const data = await res.json();
         if (!data || data.code !== 200) throw new Error("API error");
-        const t = data.data.timings;
-        const times = {};
-        PRAYER_NAMES.forEach(n => { times[n] = (t[n] || "").split(" ")[0]; });
-        // Sunrise ends the Fajr window.
-        if (t.Sunrise) times.Sunrise = String(t.Sunrise).split(" ")[0];
+        const times = pickTimes(data.data.timings || {});
+        if (!times) throw new Error("API error");
         const meta = data.data.meta || {};
-        const prevTimes = hadCache ? JSON.stringify(s.times) : null;
-        const nextTimes = JSON.stringify(times);
-        const dateChanged = s.lastDate !== todayISO();
-        const timesChanged = prevTimes !== nextTimes;
         s.method = method;
         s.times = times;
         s.lastDate = todayISO();
@@ -1031,13 +1229,12 @@
         renderPrayerTimes(s);
         // Always ensure due salah from (possibly updated) times; network no longer gates first paint
         upsertPrayerTodos(times, s.lastDate);
-        if (quiet && hadCache && !dateChanged && !timesChanged) {
-          /* background refresh matched cache — leave prayer status as renderPrayerTimes set it */
-        }
+        cacheMonths();
       } catch (e) {
         if (hadCache) {
-          // Keep showing cached times; only surface error if we had nothing
+          // Keep showing today's saved times, and say so when the user asked for an update.
           renderPrayerTimes(s);
+          if (!quiet) statusEl.textContent = "Could not update (no connection?). Showing the times saved earlier today.";
         } else {
           statusEl.textContent = "Could not load times. Check network and try Refresh.";
         }
@@ -1072,10 +1269,18 @@
     };
     document.getElementById("refreshPrayersBtn").onclick = fetchPrayerTimes;
     document.getElementById("clearSalahBtn").onclick = () => {
-      const items = load().filter(it => it.kind !== "prayer");
-      save(items);
+      const all = load();
+      const salah = all.filter(it => it.kind === "prayer");
+      if (!salah.length) { statusEl.textContent = "No salah todos to clear."; return; }
+      if (!confirm("Remove " + salah.length + " salah todo" + (salah.length === 1 ? "" : "s") + " from the list? They are not counted as prayed.")) return;
+      // Same as deleting each one: marked so they don't come back, here or on another device.
+      salah.forEach(it => {
+        recordDoneId("todo-app-prayer-done-v1", it.date || todayISO(), it.prayer);
+        recordDeleted(it);
+      });
+      save(all.filter(it => it.kind !== "prayer"));
       render();
-      statusEl.textContent = "Cleared salah todos. New ones appear only at athan.";
+      statusEl.textContent = "Cleared salah todos. New ones appear at the next athan.";
     };
     document.getElementById("autoPrayerTodos").onchange = (e) => {
       const s = loadPrayerSettings();
@@ -1083,7 +1288,6 @@
       savePrayerSettings(s);
       if (s.autoTodos && s.times) releaseDuePrayerTodos();
     };
-    const canNotify = "Notification" in window;
     document.getElementById("athanNotify").onchange = async (e) => {
       const s = loadPrayerSettings();
       if (e.target.checked && !canNotify) {
@@ -1100,8 +1304,11 @@
       if (s.notify && Notification.permission === "default") {
         await Notification.requestPermission();
       }
-      if (s.notify && Notification.permission === "denied") {
-        statusEl.textContent = "Notifications are blocked for this site. Allow them in your browser settings.";
+      if (s.notify && Notification.permission !== "granted") {
+        e.target.checked = false;
+        s.notify = false;
+        savePrayerSettings(s);
+        statusEl.textContent = "Notifications are not allowed for this site. Allow them in your browser settings.";
       }
     };
     document.getElementById("prayerMethod").onchange = (e) => {
@@ -1139,6 +1346,8 @@
         // briefly backgrounded app still gets the alert.
         if (nowMins >= athan && nowMins < athan + ATHAN_NOTIFY_GRACE_MINS && !notified.has(key)) {
           notified.add(key);
+          // Only today's alerts matter; older keys would pile up for ever.
+          notified = new Set([...notified].filter(k => k.startsWith(s.lastDate + "|")));
           localStorage.setItem("todo-app-athan-notified", JSON.stringify([...notified]));
           showAthanNotification("Athan · " + name, "It's time for " + name + " (" + s.times[name] + ")");
           beep(true);
@@ -1149,8 +1358,9 @@
     /** Fetch the new day's times when the app stays open past midnight. */
     let lastNewDayFetch = 0;
     function refreshPrayerTimesIfNewDay(minGapMs) {
+      if (useCachedDay()) { releaseDuePrayerTodos(); renderPrayerTimes(loadPrayerSettings()); }
       const s = loadPrayerSettings();
-      if (s.lat == null || s.lastDate === todayISO()) return;
+      if (s.lat == null || s.lastDate === todayISO()) { if (s.lat != null) cacheMonths(); return; }
       if (Date.now() - lastNewDayFetch < minGapMs) return;
       lastNewDayFetch = Date.now();
       fetchPrayerTimes({ quiet: true });
@@ -1161,6 +1371,13 @@
 
     // Salah ledger (birthday → owed count)
     const LEDGER_KEY = "todo-app-ledger-v1";
+    const UNSAVED_TICKS_KEY = "todo-app-unsaved-ticks-v1";
+    function recordUnsavedTick(date, prayer, field, rakats) {
+      if (!rakats) return;
+      const map = parseDoneMapJson(localStorage.getItem(UNSAVED_TICKS_KEY));
+      map[date + ":" + prayer] = { f: field, r: rakats };
+      localStorage.setItem(UNSAVED_TICKS_KEY, JSON.stringify(map));
+    }
     const QADA_ORDER = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha", "Witr"];
     const QADA_RAKATS = { Fajr: 2, Dhuhr: 4, Asr: 4, Maghrib: 3, Isha: 4, Witr: 3 };
     const RAKATS_PER_DAY_LEDGER = 20; // fard 17 + witr 3
@@ -1189,6 +1406,14 @@
         };
       }
     }
+    /**
+     * Days up to the tracking start are already credited as prayed when "started praying" is set,
+     * so ticking a salah from those days must not lower the debt a second time.
+     */
+    function countsInLedger(date) {
+      const L = loadLedger();
+      return !(parseStartedPraying(L.startedPraying) && L.trackingStartedAt && (date || todayISO()) <= L.trackingStartedAt);
+    }
     function saveLedger(L) { localStorage.setItem(LEDGER_KEY, JSON.stringify(L)); }
 
     function parseYMD(s) {
@@ -1207,7 +1432,8 @@
       const ms = 24 * 60 * 60 * 1000;
       const a0 = new Date(a.getFullYear(), a.getMonth(), a.getDate());
       const b0 = new Date(b.getFullYear(), b.getMonth(), b.getDate());
-      return Math.max(0, Math.floor((b0 - a0) / ms) + 1);
+      // Rounded: the days clocks change are 23 or 25 hours long.
+      return Math.max(0, Math.round((b0 - a0) / ms) + 1);
     }
     function accountabilityStart(L) {
       const pub = parseYMD(L.puberty);
@@ -1328,7 +1554,8 @@
       } else {
         hintEl.textContent = "Historical red = accountability → day before started praying. Assumed covered = started praying → " + L.trackingStartedAt + ". Live misses = after that date.";
       }
-      document.getElementById("restartTrackingBtn").hidden = !L.trackingStartedAt;
+      document.getElementById("restartTrackingBtn").hidden =
+        !(L.trackingStartedAt && parseStartedPraying(L.startedPraying)); // without that month nothing would be credited
       const c = ledgerCounts(L);
       const box = document.getElementById("ledgerStats");
       if (!c) { box.style.display = "none"; return; }
@@ -1473,6 +1700,14 @@
       catch { return []; }
     }
     function saveArchive(rows) { localStorage.setItem(ARCHIVE_KEY, JSON.stringify(rows)); }
+    // When the archive was last cleared; synced, so older rows don't come back from the
+    // points record or from another device.
+    const ARCHIVE_CLEARED_KEY = "todo-app-archive-cleared-v1";
+    function archiveClearedAt() { return localStorage.getItem(ARCHIVE_CLEARED_KEY) || ""; }
+    function dropClearedRows(rows, clearedAt) {
+      if (!clearedAt) return rows;
+      return rows.filter(r => r && String(r.completedAt || r.date || "") > clearedAt);
+    }
 
     // ---- Veli points ----
     // Salah: on-time +2; miss −1; same-day makeup +1; later makeup 0; unpaid after prayer day −9.
@@ -1490,6 +1725,18 @@
       } catch {
         return { total: 0, awarded: {} };
       }
+    }
+    /** One outcome per prayer: a device that still showed it open may have scored a miss for a prayer done elsewhere. */
+    function settleAwards(awarded) {
+      const out = Object.assign({}, awarded);
+      for (const k of Object.keys(awarded)) {
+        const m = k.match(/^(salah|brush)-(ontime|makeup):(.+)$/);
+        if (!m) continue;
+        if (m[1] === "brush") { delete out["brush-miss:" + m[3]]; continue; }
+        delete out["salah-unpaid:" + m[3]];
+        if (m[2] === "ontime") { delete out["salah-miss:" + m[3]]; delete out["salah-makeup:" + m[3]]; }
+      }
+      return out;
     }
     function saveVeli(V) { localStorage.setItem(VELI_KEY, JSON.stringify(V)); }
     function awardVeli(key, delta) {
@@ -1656,11 +1903,13 @@
       let rows = loadArchive();
       let changed = false;
       const seen = new Set();
+      const clearedDay = archiveClearedAt() ? isoDateFrom(archiveClearedAt()) : "";
       const nowISO = new Date().toISOString();
       Object.keys(awarded).forEach(key => {
         const parsed = parseVeliAwardKey(key);
         if (!parsed) return;
         if (parsed.type === "salah-unpaid" || parsed.type === "salah-makeup") return;
+        if (clearedDay && parsed.date <= clearedDay) return;
         const sk = archiveSemanticKey(parsed.date, parsed.prayer);
         if (seen.has(sk)) return;
         seen.add(sk);
@@ -1727,7 +1976,10 @@
       if (prayer === "Isha" || prayer === "Witr") return dateAt(date, t.Fajr, 1);
       if (prayer === "Fajr") return dateAt(date, t.Sunrise || t.Dhuhr, 0);
       const idx = PRAYER_NAMES.indexOf(prayer);
-      if (idx >= 0 && idx < PRAYER_NAMES.length - 1) return dateAt(date, t[PRAYER_NAMES[idx + 1]], 0);
+      if (idx >= 0 && idx < PRAYER_NAMES.length - 1) {
+        const next = t[PRAYER_NAMES[idx + 1]];
+        return dateAt(date, next, prayer === "Maghrib" && toMins(next) < toMins(t.Maghrib) ? 1 : 0);
+      }
       return dateAt(date, "00:00", 1);
     }
 
@@ -1775,8 +2027,11 @@
         rakats: SALAH_RAKATS[item.prayer] || 0
       };
       try {
+        // A miss from before the archive was cleared stays cleared.
+        const cleared = archiveClearedAt();
+        const wasCleared = st === "missed" && cleared && autoWindowEnd(item.prayer, date) <= new Date(cleared);
         const prev = loadArchive();
-        const rows = upsertArchiveRow(prev, row);
+        const rows = wasCleared ? prev : upsertArchiveRow(prev, row);
         if (rows !== prev) saveArchive(rows);
       } catch (e) {
         console.warn("archive save failed", e);
@@ -1810,6 +2065,9 @@
       return "Due " + dueName + " " + dueTime + endTime;
     }
 
+    function escHtml(t) {
+      return String(t).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+    }
     function renderArchive() {
       const rows = loadArchive();
       const el = document.getElementById("archiveList");
@@ -1829,22 +2087,23 @@
           const cls = r.status === "on-time" ? "on-time" : (r.status === "missed" ? "missed" : "late");
           const statusColor = cls === "on-time" ? "var(--ok)" : (cls === "missed" ? "var(--danger)" : "#fb923c");
           const when = r.completedAt ? new Date(r.completedAt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
-          var label = r.text || ("Salah · " + r.prayer);
+          var label = escHtml(r.text || ("Salah · " + r.prayer));
           var isBrush = r.prayer === "brush-am" || r.prayer === "brush-pm";
-          var metaLine = (isBrush ? habitArchiveMeta(r) : ("Athan " + (r.time || ""))) +
-            (when ? " · done " + when : "") +
-            (!isBrush && (r.rakats|0) > 0 ? (" · " + r.rakats + " rakats") : "");
+          var metaLine = escHtml((isBrush ? habitArchiveMeta(r) : ("Athan " + (r.time || ""))) +
+            (when && r.status !== "missed" ? " · done " + when : "") +
+            (!isBrush && (r.rakats|0) > 0 ? (" · " + (r.rakats|0) + " rakats") : ""));
           return '<div class="arch-item ' + cls + '"><div><div class="label">' + label +
             '</div><div class="meta">' + metaLine + '</div></div><div class="meta" style="color:' + statusColor + ';font-weight:650">' +
             cls.replace("-", " ") + '</div></div>';
         }).join("");
-        return '<div class="arch-day"><h3>' + d + "</h3>" + items + "</div>";
+        return '<div class="arch-day"><h3>' + escHtml(d) + "</h3>" + items + "</div>";
       }).join("");
       document.getElementById("archiveHint").textContent = rows.length + " archived · grouped by due date";
     }
 
     document.getElementById("clearArchiveBtn").onclick = () => {
-      if (!confirm("Clear entire archive?")) return;
+      if (!confirm("Clear entire archive? Your points and ledger stay.")) return;
+      localStorage.setItem(ARCHIVE_CLEARED_KEY, new Date().toISOString());
       saveArchive([]);
       renderArchive();
     };
@@ -1969,6 +2228,7 @@
      */
     function injectDueTodosFromCache() {
       // releaseDuePrayerTodos no-ops unless autoTodos + times + lastDate===today
+      try { useCachedDay(); } catch (_) {}
       try { releaseDuePrayerTodos(); } catch (_) {}
       try { releaseHabits(); } catch (_) {}
     }
@@ -2014,6 +2274,7 @@
         const end = autoWindowEnd(id, it.date);
         if (!end || now < end) return true;
         mark(it.kind === "prayer" ? prayerDone : habitDone, it.date, id);
+        recordDeleted(it);
         return false;
       });
       localStorage.setItem(prayerDoneKey, JSON.stringify(prayerDone));
@@ -2128,7 +2389,7 @@
     (function paintPrayerLocal() {
       const s = loadPrayerSettings();
       document.getElementById("autoPrayerTodos").checked = !!s.autoTodos;
-      document.getElementById("athanNotify").checked = !!s.notify;
+      document.getElementById("athanNotify").checked = !!s.notify && canNotify && Notification.permission === "granted";
       document.getElementById("prayerMethod").value = String(s.method || "13");
       if (s.times && s.lastDate === todayISO()) renderPrayerTimes(s);
       else if (s.lat == null) statusEl.textContent = "Tap “Use my location” to load athan times.";
@@ -2155,7 +2416,14 @@
     setInterval(() => {
       refreshPrayerTimesIfNewDay(5 * 60 * 1000);
       releaseDuePrayerTodos(); releaseHabits(); checkAthanNotify(); syncVeliPrayerMisses();
+      if (renderedDay !== todayISO()) render(); // day labels move on at midnight
     }, 15000);
+    // The same app open in another tab changed the list: repaint, so a tick here never saves an old copy.
+    window.addEventListener("storage", (e) => {
+      if (e.storageArea !== localStorage || (e.key && e.key.indexOf("todo-app-") !== 0)) return;
+      render(); renderVeliPoints();
+      if (document.getElementById("panel-archive").classList.contains("active")) renderArchive();
+    });
 
     // Installable Home Screen app (needed for iPhone notifications).
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
@@ -2203,17 +2471,24 @@
         "todo-app-prayer-settings-v1",
         "todo-app-prayer-done-v1",
         "todo-app-habit-done-v1",
-        "todo-app-athan-notified",
         "todo-app-ledger-v1",
         "todo-app-archive-v1",
         "todo-app-veli-points-v1",
         "todo-app-deleted-v1",
         RESET_KEY,
+        ARCHIVE_CLEARED_KEY,
+        KURB_WIPED_KEY,
         KURB_KEY,
       ];
       // Which account this device's data belongs to, so it never lands in someone else's.
       const OWNER_KEY = "todo-app-owner-v1";
       const LEDGER_COUNTERS = ["onTime", "makeup", "qadaRegistered"];
+      // Last synced copy of the single-value keys. It survives closing the app, so a change made
+      // just before closing, or while the first pull was still running, is merged, not overwritten.
+      const BASE_KEY = "todo-app-sync-base-v1";
+      const BASE_KEYS = ["todo-app-prayer-settings-v1", "todo-app-ledger-v1"];
+      // Salah counted here since the last save, so a prayer ticked on two devices is counted once.
+      const DEVICE_KEYS = [BASE_KEY, TIMES_CACHE_KEY, UNSAVED_TICKS_KEY, "todo-app-athan-notified"];
 
       const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         auth: {
@@ -2232,6 +2507,7 @@
       let currentUser = null;
       let applyingCloud = false;
       let saveTimer = null;
+      let unsaved = false;
       let lastCloudUpdatedAt = null;
       // What the cloud row held when this device last pulled or pushed it: the common
       // ancestor for three-way merges, so a change made on another device is kept
@@ -2240,6 +2516,17 @@
       let syncReady = false;
       let signedInMutex = Promise.resolve();
       let signedInRunning = false;
+
+      function rememberSynced(userId, keys) {
+        lastSyncedKeys = Object.assign({}, keys || {});
+        const kept = {};
+        BASE_KEYS.forEach(k => { if (lastSyncedKeys[k] != null) kept[k] = lastSyncedKeys[k]; });
+        try { _setItem(BASE_KEY, JSON.stringify({ owner: userId, keys: kept })); } catch (_) {}
+      }
+      function storedBase(userId) {
+        const b = parseDoneMapJson(localStorage.getItem(BASE_KEY));
+        return b.owner === userId && b.keys && typeof b.keys === "object" ? b.keys : null;
+      }
 
       function setStatus(msg, kind) {
         if (!statusEl) return;
@@ -2252,11 +2539,24 @@
         return window.location.origin + window.location.pathname;
       }
 
+      /**
+       * Place, today's times and alerts belong to a device: a laptop at home must not take over the
+       * city a phone is in. The account keeps one place, only to set up a new device.
+       */
+      function settingsForCloud(raw) {
+        const p = (x) => { try { return JSON.parse(x || "{}") || {}; } catch (_) { return {}; } };
+        const s = p(raw), b = p(lastSyncedKeys && lastSyncedKeys["todo-app-prayer-settings-v1"]);
+        const place = b.lat != null ? b : s;
+        return JSON.stringify({
+          method: s.method, autoTodos: s.autoTodos,
+          lat: place.lat ?? null, lon: place.lon ?? null, placeLabel: place.placeLabel || "",
+        });
+      }
       function collectLocalBlob() {
         const keys = {};
         for (const k of SYNC_KEYS) {
           const v = localStorage.getItem(k);
-          if (v != null) keys[k] = v;
+          if (v != null) keys[k] = k === "todo-app-prayer-settings-v1" ? settingsForCloud(v) : v;
         }
         return { version: 1, keys };
       }
@@ -2282,15 +2582,26 @@
         } catch (_) { return false; }
       }
 
-      function mergeKurb(localRaw, cloudRaw) {
+      function mergeKurb(localRaw, cloudRaw, wipedAt) {
         const p = (raw) => { try { const o = typeof raw === "string" ? JSON.parse(raw) : raw; return o && typeof o === "object" ? o : null; } catch (_) { return null; } };
-        const local = p(localRaw), cloud = p(cloudRaw);
+        // Anything written before the notebook was wiped (on any device) is gone for good.
+        const alive = (o) => {
+          if (!o || !wipedAt) return o;
+          const c = Object.assign({}, o);
+          for (const f of ["profile", "progress", "today"]) if (c[f] && !((c[f].updatedAt || 0) > wipedAt)) delete c[f];
+          c.days = Object.fromEntries(Object.entries(c.days || {}).filter(([, v]) => v && (v.updatedAt || 0) > wipedAt));
+          delete c.conflict;
+          return c.profile || c.progress || c.today || Object.keys(c.days).length ? c : null;
+        };
+        const hadLocal = !!p(localRaw);
+        const local = alive(p(localRaw)), cloud = alive(p(cloudRaw));
+        if (!local && !cloud) return hadLocal && wipedAt ? "" : null;
         if (!local) return cloud ? JSON.stringify(cloud) : null;
-        if (!cloud) return null;
+        if (!cloud) return wipedAt ? JSON.stringify(local) : null;
         const newer = (a, b) => ((b && (b.updatedAt || 0)) > ((a && a.updatedAt) || 0) ? b : a) || b || a;
         const out = Object.assign({}, cloud, local);
         out.profile = newer(local.profile, cloud.profile);
-        out.progress = newer(local.progress, cloud.progress);
+        out.progress = mergeKurbProgress(local.progress, cloud.progress);
         const days = Object.assign({}, cloud.days || {});
         for (const [d, v] of Object.entries(local.days || {})) days[d] = newer(v, days[d]);
         const lt = local.today, ct = cloud.today;
@@ -2304,13 +2615,61 @@
         return JSON.stringify(out);
       }
 
+      /** Lessons studied, practised and books from both devices are kept; the newer copy wins per entry. */
+      function mergeKurbProgress(a, b) {
+        if (!a || !b) return a || b;
+        const [older, newest] = (b.updatedAt || 0) > (a.updatedAt || 0) ? [a, b] : [b, a];
+        const out = Object.assign({}, older, newest);
+        for (const f of ["studied", "books", "lastOffered", "recallN"]) {
+          if (older[f] && newest[f] && typeof older[f] === "object") out[f] = Object.assign({}, older[f], newest[f]);
+        }
+        return out;
+      }
+
       /** Three-way merge of the ledger: each device's counter increments are added up. */
       function mergeLedger3(baseRaw, localRaw, cloudRaw) {
         const p = (raw) => { try { return JSON.parse(raw || "{}") || {}; } catch (_) { return {}; } };
         const base = p(baseRaw), local = p(localRaw), cloud = p(cloudRaw);
-        const out = Object.assign({}, cloud, local);
+        // Dates and other single fields: whichever device changed them; this device if both did.
+        const out = Object.assign({}, cloud);
+        for (const f of Object.keys(local)) {
+          if (!(f in cloud) || JSON.stringify(local[f]) !== JSON.stringify(base[f])) out[f] = local[f];
+        }
         for (const f of LEDGER_COUNTERS) {
           out[f] = Math.max(0, (cloud[f] | 0) + (local[f] | 0) - (base[f] | 0));
+        }
+        return JSON.stringify(out);
+      }
+
+      /** Take back what this device added for a prayer the account already counts from another device. */
+      function dropTwiceCounted(localRaw, cloudVeliRaw) {
+        const unsaved = parseDoneMapJson(localStorage.getItem(UNSAVED_TICKS_KEY));
+        const awarded = parseDoneMapJson(cloudVeliRaw).awarded || {};
+        const L = parseDoneMapJson(localRaw);
+        let hit = false;
+        for (const [key, t] of Object.entries(unsaved)) {
+          if (!(("salah-ontime:" + key) in awarded) && !(("salah-makeup:" + key) in awarded)) continue;
+          L[t.f] = Math.max(0, (L[t.f] | 0) - (t.r | 0));
+          delete unsaved[key];
+          hit = true;
+        }
+        if (hit) _setItem(UNSAVED_TICKS_KEY, JSON.stringify(unsaved));
+        return hit ? JSON.stringify(L) : localRaw;
+      }
+
+      /** Method and "add salah" follow the device that changed them; place, times and alerts stay local. */
+      function mergeSettings(baseRaw, localRaw, cloudRaw) {
+        const p = (raw) => { try { return JSON.parse(raw || "{}") || {}; } catch (_) { return {}; } };
+        const base = p(baseRaw), local = p(localRaw), cloud = p(cloudRaw);
+        const out = Object.assign({}, local);
+        for (const f of ["autoTodos", "method"]) {
+          if (cloud[f] != null && (!baseRaw || local[f] == null || local[f] === base[f])) out[f] = cloud[f];
+        }
+        if (local.lat == null && cloud.lat != null) {
+          for (const f of ["lat", "lon", "placeLabel"]) out[f] = cloud[f];
+          out.times = null; out.lastDate = null;
+        } else if (String(out.method || "13") !== String(local.method || "13")) {
+          out.lastDate = null; // times of the old method: load them again
         }
         return JSON.stringify(out);
       }
@@ -2323,14 +2682,12 @@
         if (blobsEqual(localBefore, data)) {
           return false;
         }
+        commitAllTicks();
         applyingCloud = true;
         try {
-          // Snapshot BEFORE cloud overwrites — open todos prove "not checked off";
-          // today's local times must survive stale cloud lastDate.
+          // Snapshot BEFORE cloud overwrites — open todos prove "not checked off".
           let localOpen = { prayer: {}, habit: {} };
-          let localPsSnap = null;
           try { localOpen = collectOpenAutoIds(load()); } catch (_) {}
-          try { localPsSnap = loadPrayerSettings(); } catch (_) { localPsSnap = null; }
           // Fresh start: the newer reset wins. If another device reset, drop this
           // device's pre-reset progress and take the cloud's; if this device reset,
           // ignore the cloud's stale progress.
@@ -2342,9 +2699,16 @@
             _setItem(RESET_KEY, cloudReset);
           }
           const staleCloud = localReset > cloudReset;
+          const kurbWiped = Math.max(Number(data.keys[KURB_WIPED_KEY]) || 0, Number(localStorage.getItem(KURB_WIPED_KEY)) || 0);
+          if (kurbWiped) _setItem(KURB_WIPED_KEY, String(kurbWiped));
+          // The cloud copy no longer holds a notebook, but this device still does: drop it if it predates the wipe.
+          if (kurbWiped && !data.keys[KURB_KEY] && mergeKurb(localStorage.getItem(KURB_KEY), null, kurbWiped) === "") localStorage.removeItem(KURB_KEY);
+          const cloudCleared = typeof data.keys[ARCHIVE_CLEARED_KEY] === "string" ? data.keys[ARCHIVE_CLEARED_KEY] : "";
+          const clearedAt = cloudCleared > archiveClearedAt() ? cloudCleared : archiveClearedAt();
+          if (clearedAt) _setItem(ARCHIVE_CLEARED_KEY, clearedAt);
           for (const k of SYNC_KEYS) {
             if (!Object.prototype.hasOwnProperty.call(data.keys, k)) continue;
-            if (k === RESET_KEY) continue;
+            if (k === RESET_KEY || k === ARCHIVE_CLEARED_KEY || k === KURB_WIPED_KEY) continue;
             if (staleCloud && RESET_CLEARS.includes(k)) continue;
             const val = data.keys[k];
             // Merge done maps: empty cloud must not undo local check-offs; open local
@@ -2356,7 +2720,8 @@
               localStorage.setItem(k, JSON.stringify(merged));
               continue;
             }
-            // Empty cloud todos must never wipe local open todos (manual or auto).
+            // Empty cloud todos must never wipe local open todos (manual or auto): the merge is a
+            // union, so only todos that were really deleted leave the list.
             if (k === "todo-app-v3") {
               let cloudItems = [];
               try {
@@ -2364,9 +2729,6 @@
                 if (!Array.isArray(cloudItems)) cloudItems = [];
               } catch (_) { cloudItems = []; }
               const localItems = load();
-              if (cloudItems.length === 0 && localItems.length > 0) {
-                continue; // keep local
-              }
               // Union, not overwrite: a todo added on another device is kept, and so is one added here.
               const deleted = Object.assign({}, loadDeleted(), parseDoneMapJson(data.keys[DELETED_KEY]));
               localStorage.setItem(k, JSON.stringify(mergeTodoLists(localItems, cloudItems, deleted)));
@@ -2390,7 +2752,7 @@
               };
               const localV = parseV(localStorage.getItem(k));
               const cloudV = parseV(val);
-              const awarded = Object.assign({}, cloudV.awarded, localV.awarded);
+              const awarded = settleAwards(Object.assign({}, cloudV.awarded, localV.awarded));
               let total = 0;
               Object.keys(awarded).forEach(ak => { total += awarded[ak]|0; });
               localStorage.setItem(k, JSON.stringify({ total, awarded }));
@@ -2398,8 +2760,9 @@
             }
             // Kurb Yolu: newer profile and progress win; days are merged, newer edit per day.
             if (k === KURB_KEY) {
-              const merged = mergeKurb(localStorage.getItem(k), val);
-              if (merged != null) localStorage.setItem(k, merged);
+              const merged = mergeKurb(localStorage.getItem(k), val, kurbWiped);
+              if (merged === "") localStorage.removeItem(k);
+              else if (merged != null) localStorage.setItem(k, merged);
               continue;
             }
             // Archive: union by id (local wins); keep both if no id.
@@ -2432,12 +2795,16 @@
                 if (nextRank > prevRank) best.set(key, r);
                 else if (nextRank === prevRank && String(r.completedAt || "") > String(prev.completedAt || "")) best.set(key, r);
               });
-              rows = [...best.values(), ...noPrayer];
+              rows = dropClearedRows([...best.values(), ...noPrayer], clearedAt);
               rows.sort((a, b) => String(b.completedAt || "").localeCompare(String(a.completedAt || "")));
               localStorage.setItem(k, JSON.stringify(rows));
               continue;
             }
-            // Single-value keys (settings, ledger): with a known base, keep whichever
+            if (k === "todo-app-prayer-settings-v1") {
+              localStorage.setItem(k, mergeSettings(base ? base[k] : null, localStorage.getItem(k), typeof val === "string" ? val : JSON.stringify(val)));
+              continue;
+            }
+            // Single-value keys (ledger): with a known base, keep whichever
             // side changed; if both changed, keep this device's (ledger counters add up).
             if (base && !(adoptCloudReset && RESET_CLEARS.includes(k))) {
               const localVal = localStorage.getItem(k);
@@ -2445,7 +2812,7 @@
               const cloudVal = val == null ? null : (typeof val === "string" ? val : JSON.stringify(val));
               if (localVal !== baseVal) {
                 if (cloudVal !== baseVal && k === "todo-app-ledger-v1") {
-                  localStorage.setItem(k, mergeLedger3(baseVal, localVal, cloudVal));
+                  localStorage.setItem(k, mergeLedger3(baseVal, dropTwiceCounted(localVal, data.keys[VELI_KEY]), cloudVal));
                 }
                 continue;
               }
@@ -2453,25 +2820,8 @@
             if (val == null) localStorage.removeItem(k);
             else localStorage.setItem(k, typeof val === "string" ? val : JSON.stringify(val));
           }
-          // Prefer today's local prayer times over stale cloud lastDate so inject still runs.
-          try {
-            const psKey = "todo-app-prayer-settings-v1";
-            if (Object.prototype.hasOwnProperty.call(data.keys, psKey) && localPsSnap) {
-              const cloudPs = JSON.parse(localStorage.getItem(psKey) || "{}");
-              const today = todayISO();
-              if (localPsSnap.times && localPsSnap.lastDate === today &&
-                  (!cloudPs || cloudPs.lastDate !== today || !cloudPs.times)) {
-                const kept = Object.assign({}, cloudPs, {
-                  times: localPsSnap.times,
-                  lastDate: localPsSnap.lastDate,
-                  lat: localPsSnap.lat != null ? localPsSnap.lat : cloudPs.lat,
-                  lon: localPsSnap.lon != null ? localPsSnap.lon : cloudPs.lon,
-                  autoTodos: localPsSnap.autoTodos != null ? localPsSnap.autoTodos : cloudPs.autoTodos
-                });
-                localStorage.setItem(psKey, JSON.stringify(kept));
-              }
-            }
-          } catch (_) {}
+          // Finished or deleted on either device: gone from the list on both.
+          settleAutoTodos();
           // Cloud todos may still list a salah that was checked off locally — strip those only.
           // Never prune undoned salah (not in reconciled done map).
           pruneCompletedAutoTodos();
@@ -2536,6 +2886,7 @@
        */
       async function saveCloudIfUnchanged(userId, blob, expectedUpdatedAt) {
         if (!expectedUpdatedAt) { await upsertCloud(userId, blob); return true; }
+        const ticks = Object.keys(parseDoneMapJson(localStorage.getItem(UNSAVED_TICKS_KEY)));
         const payload = { data: blob, updated_at: new Date().toISOString() };
         const { data, error } = await supabase
           .from("app_state")
@@ -2547,11 +2898,19 @@
         if (error) throw error;
         if (!data || !data.length) return false;
         lastCloudUpdatedAt = data[0].updated_at || payload.updated_at;
-        lastSyncedKeys = Object.assign({}, blob.keys || {});
+        rememberSynced(userId, blob.keys);
+        forgetTicks(ticks);
         return true;
       }
 
+      function forgetTicks(keys) {
+        const map = parseDoneMapJson(localStorage.getItem(UNSAVED_TICKS_KEY));
+        keys.forEach(k => delete map[k]);
+        _setItem(UNSAVED_TICKS_KEY, JSON.stringify(map));
+      }
+
       async function upsertCloud(userId, blob) {
+        const ticks = Object.keys(parseDoneMapJson(localStorage.getItem(UNSAVED_TICKS_KEY)));
         const payload = {
           user_id: userId,
           app_id: APP_ID,
@@ -2565,15 +2924,19 @@
           .single();
         if (error) throw error;
         lastCloudUpdatedAt = data?.updated_at || payload.updated_at;
-        lastSyncedKeys = Object.assign({}, blob.keys || {});
+        rememberSynced(userId, blob.keys);
+        forgetTicks(ticks);
         return data;
       }
 
       function scheduleCloudSave() {
         if (!currentUser || !syncReady || applyingCloud) return;
+        unsaved = true;
         clearTimeout(saveTimer);
         saveTimer = setTimeout(() => {
+          unsaved = false;
           pushLocalToCloud().catch((e) => {
+            unsaved = true; // tried again when the connection or the app comes back
             console.warn("Cloud save failed:", e);
             setStatus("Could not save to cloud: " + (e.message || e), "err");
           });
@@ -2583,11 +2946,12 @@
       /** Merge in whatever another device saved since we last synced. */
       async function pullAndMerge(userId) {
         const row = await fetchCloudRow(userId);
+        if (!currentUser || currentUser.id !== userId) return false;
         if (!row || !cloudHasData(row.data)) return false;
         if (row.updated_at && row.updated_at === lastCloudUpdatedAt) return false;
         lastCloudUpdatedAt = row.updated_at;
         const applied = applyCloudBlob(row.data, lastSyncedKeys);
-        lastSyncedKeys = Object.assign({}, row.data.keys || {});
+        rememberSynced(userId, row.data.keys);
         return applied;
       }
 
@@ -2611,6 +2975,7 @@
 
       function clearLocalAppData() {
         for (const k of SYNC_KEYS) _removeItem(k);
+        for (const k of DEVICE_KEYS) _removeItem(k);
         notified = new Set();
       }
 
@@ -2625,6 +2990,7 @@
         if (owner && owner !== user.id) {
           clearLocalAppData();
           lastSyncedKeys = null;
+          lastCloudUpdatedAt = null;
           refreshAppUI();
         }
         _setItem(OWNER_KEY, user.id);
@@ -2632,6 +2998,7 @@
         setStatus("Syncing with your account…");
         try {
           const row = await fetchCloudRow(user.id);
+          if (!currentUser || currentUser.id !== user.id) return; // signed out meanwhile
           if (!row || !cloudHasData(row.data)) {
             // Ensure auto todos exist in local before first upload
             try {
@@ -2646,8 +3013,8 @@
             }
           } else {
             lastCloudUpdatedAt = row.updated_at;
-            const applied = !!applyCloudBlob(row.data, lastSyncedKeys);
-            lastSyncedKeys = Object.assign({}, row.data.keys || {});
+            const applied = !!applyCloudBlob(row.data, lastSyncedKeys || storedBase(user.id));
+            rememberSynced(user.id, row.data.keys);
             // Status only after fetch finishes — never claim "loaded" early or when nothing changed
             if (applied) setStatus("Loaded data from your account", "ok");
             else setStatus("Already up to date with your account", "ok");
@@ -2660,8 +3027,8 @@
             : ("Cloud sync error: " + msg), "err");
         } finally {
           // syncReady first so inject→save schedules a real cloud push (empty cloud [] must not stick)
-          syncReady = true;
-          try {
+          syncReady = !!currentUser;
+          if (currentUser) try {
             if (typeof window.injectDueTodosFromCache === "function") window.injectDueTodosFromCache();
           } catch (_) {}
           // Persist merged prayer/habit-done (local ∪ cloud) so other devices keep check-offs
@@ -2737,7 +3104,11 @@
         setStatus("Saving and signing out…");
         clearTimeout(saveTimer);
         try {
-          if (currentUser && syncReady) await pushLocalToCloud();
+          commitAllTicks();
+          // The first sync may still be running: let it finish, then save.
+          if (currentUser && !syncReady) await signedInMutex;
+          clearTimeout(saveTimer);
+          if (currentUser) await pushLocalToCloud();
         } catch (e) {
           console.warn("Final save failed:", e);
           if (!confirm("Your latest changes could not be saved to your account. Sign out anyway? They will be removed from this device.")) {
@@ -2745,7 +3116,7 @@
             return;
           }
         }
-        const { error } = await supabase.auth.signOut();
+        const { error } = await supabase.auth.signOut({ scope: "local" }); // this device only
         if (error) { setStatus(error.message || "Sign out failed", "err"); return; }
         onSignedOut();
         // Leave nothing behind for the next person who signs in on this device.
@@ -2756,27 +3127,33 @@
         setStatus("Signed out. Your data is in your account and was removed from this device.", "ok");
       });
 
-      const _setItem = localStorage.setItem.bind(localStorage);
-      const _removeItem = localStorage.removeItem.bind(localStorage);
-      localStorage.setItem = function (key, value) {
-        _setItem(key, value);
-        if (SYNC_KEYS.includes(key)) scheduleCloudSave();
+      // Hook the prototype: assigning localStorage.setItem stores a text entry named "setItem"
+      // in browsers that follow the standard (Firefox), and then nothing would ever sync.
+      const protoSet = Storage.prototype.setItem, protoRemove = Storage.prototype.removeItem;
+      const _setItem = (key, value) => protoSet.call(localStorage, key, value);
+      const _removeItem = (key) => protoRemove.call(localStorage, key);
+      Storage.prototype.setItem = function (key, value) {
+        protoSet.call(this, key, value);
+        if (this === localStorage && SYNC_KEYS.includes(key)) scheduleCloudSave();
       };
-      localStorage.removeItem = function (key) {
-        _removeItem(key);
-        if (SYNC_KEYS.includes(key)) scheduleCloudSave();
+      Storage.prototype.removeItem = function (key) {
+        protoRemove.call(this, key);
+        if (this === localStorage && SYNC_KEYS.includes(key)) scheduleCloudSave();
       };
 
       // The Yol tab writes from its own frame, which bypasses the setItem hook above.
       window.addEventListener("storage", (e) => {
-        if (e.key === KURB_KEY && e.storageArea === localStorage) scheduleCloudSave();
+        if ((e.key === KURB_KEY || e.key === null) && e.storageArea === localStorage) scheduleCloudSave();
       });
+
+      // A save that failed without a connection is tried again when it returns.
+      window.addEventListener("online", () => scheduleCloudSave());
 
       // Pick up changes from other devices when the app comes back to the foreground.
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState !== "visible" || !currentUser || !syncReady) return;
         pullAndMerge(currentUser.id)
-          .then((applied) => { if (applied) scheduleCloudSave(); })
+          .then((applied) => { if (applied || unsaved) scheduleCloudSave(); })
           .catch((e) => console.warn("Foreground pull failed:", e));
       });
 

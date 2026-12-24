@@ -487,6 +487,7 @@ const UI = {
  guideErr:{tr:"Yanıt alınamadı. Biraz sonra yeniden dene.",en:"No answer came back. Try again in a moment."},
  suggest:[{tr:"Bugünkü dersi günlük hayatıma nasıl uygularım?",en:"How do I apply today's lesson in my daily life?"},{tr:"Farzlarda eksiğim var; kaza namazına nasıl başlarım?",en:"I have gaps in my obligations. How do I start making up prayers?"},{tr:"İhyâ'yı okumaya nereden başlamalıyım?",en:"Where should I start reading the Ihya?"}],
  storeDb:{tr:"Kayıtların bu cihazda ve Claude içindeki özel uygulama depolamanda saklanıyor.",en:"Your entries are kept on this device and in your private app storage inside Claude."},
+ storeEmbed:{tr:"Kayıtların bu tarayıcıda saklanıyor. mevazin'e giriş yaptıysan hesabına da kaydedilir; onları yalnız sen görebilirsin.",en:"Your entries are kept in this browser. If you are signed in to mevazin, they are also saved to your account, where only you can read them."},
  storeLocal:{tr:"Kayıtların yalnız bu tarayıcıda saklanıyor. Tarayıcı bir süre kullanılmayan verileri silebilir; yedek için verilerini indir.",en:"Your entries are kept in this browser only. Browsers may clear data that has not been used for a while; download your data as a backup."},
  saved:{tr:"Kaydedildi",en:"Saved"},
  profile:{tr:"Profil",en:"Profile"},
@@ -646,7 +647,7 @@ function migratePractices(arr){
   }).filter((x,i,a)=>(x.id||x.text) && a.findIndex(y=>(y.id||"")===(x.id||"")&&(y.text||"")===(x.text||""))===i);
 }
 function normProfile(p){ const o={...DEF_PROFILE,...(p||{})}; delete o.prayerCheck; o.practices=migratePractices(o.practices); o.cues=o.cues||{}; return o; }
-function normProgress(g){ const o={...DEF_PROGRESS(),...(g||{})}; ["studied","practice","books","lastOffered","recallN"].forEach(k=>{if(!o[k]||typeof o[k]!=="object")o[k]={};}); for(const v of Object.values(o.practice)){ if(v&&typeof v==="object") delete v.result; } return o; }
+function normProgress(g){ const o={...DEF_PROGRESS(),...(g||{})}; ["studied","practice","books","lastOffered","recallN"].forEach(k=>{if(!o[k]||typeof o[k]!=="object")o[k]={};}); for(const k of Object.keys(o.books)) if(!["reading","done"].includes(o.books[k])) delete o.books[k]; for(const v of Object.values(o.practice)){ if(v&&typeof v==="object") delete v.result; } return o; }
 function normDay(d){ const o={...newDay(),...scrub({...(d||{})})}; return o; }
 function applyLoaded(o){
   if(!o) return;
@@ -688,6 +689,7 @@ async function flush(){
   if(!ok){ clearTimeout(saveTimer); saveTimer=setTimeout(flush,15000); }
 }
 function updateSync(){ const el=$("#syncLine"); if(el) el.textContent=syncText(); }
+const storeText = () => T(mode==="db"?UI.storeDb:EMBED?UI.storeEmbed:UI.storeLocal);
 const syncText = () => mode==="db" ? (syncState==="fail"?T(UI.syncFail):syncState==="ok"?T(UI.syncOk):T(UI.syncLocal)) : T(UI.syncLocal);
 
 async function listAll(){ const snap=await coll().get(); return snap.docs.filter(d=>d.exists); }
@@ -735,7 +737,7 @@ async function connect(){
   }catch(e){ mode="local"; }
 }
 const sameDay=(a,b)=>["reflect","shukr","niyet","instead","commit","lesson"].every(k=>(a[k]||"")===(b[k]||""));
-function stampVisit(){ if(S.profile.lastVisit!==todayKey()){S.profile.lastVisit=todayKey();save("profile");} }
+function stampVisit(){ if(S.profile.lastVisit!==todayKey()){S.profile.lastVisit=todayKey();save("profile",true);} }
 
 function checkDay(){
   const k=todayKey();
@@ -883,7 +885,7 @@ function renderToday(){
     </div></div>
     <div class="row"><button type="button" class="btn quiet" id="weekBtn">${T(UI.weekLink)}</button></div>
     ${helpCard()}
-    <p class="small muted">${mode==="db"?T(UI.storeDb):T(UI.storeLocal)} <span class="syncline" id="syncLine">${esc(syncText())}</span></p>
+    <p class="small muted">${storeText()} <span class="syncline" id="syncLine">${esc(syncText())}</span></p>
    </div>`;
 }
 let openNotes={reflect:false,review:false};
@@ -1078,7 +1080,7 @@ function openSettings(){
     <button class="btn" type="button" id="saveProfile">${T(UI.save)}</button>
     <details class="card flat"><summary><b>${T(UI.aboutPilot)}</b></summary><ul class="principles small" style="margin-top:8px">${UI.introList[lang()].map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>
     <div class="card flat stack"><h3>${T(UI.principlesT)}</h3><ul class="principles small">${UI.principles[lang()].map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
-    <div class="card flat stack"><h3>${T(UI.dataT)}</h3><p class="small">${T(UI.dataNote)}</p>${mode==="db"?"":`<p class="small muted">${T(UI.storeLocal)}</p>`}
+    <div class="card flat stack"><h3>${T(UI.dataT)}</h3><p class="small">${T(UI.dataNote)}</p>${mode==="db"?"":`<p class="small muted">${storeText()}</p>`}
       <div class="row"><button class="btn quiet" type="button" id="exportBtn">${T(UI.exportBtn)}</button><button class="btn quiet" type="button" id="importBtn">${T(UI.importBtn)}</button><input type="file" id="importFile" accept="application/json,.json" hidden></div>
       <button class="linkbtn" type="button" id="pasteToggle">${T(UI.pasteBtn)}</button>
       <div class="stack" id="pasteBox" hidden><label class="visually-hidden" for="pasteIn">JSON</label><textarea id="pasteIn"></textarea><button class="btn quiet" type="button" id="pasteGo">${T(UI.pasteGo)}</button></div>
@@ -1285,6 +1287,7 @@ async function wipeAll(){
     failed=res.filter(r=>r.status==="rejected").length;
   }
   lsDelPrefix(); pendingConflict=null;
+  if(EMBED && window.parent!==window){ try{ window.parent.postMessage({type:"mevazin-yol-wiped"},location.origin); }catch(e){} }
   S={profile:{...DEF_PROFILE,lang:keep,langManual:man},progress:DEF_PROGRESS(),today:newDay(),days:{}}; marksLoad(); cloudSeen=false; prevVisit=null;
   closeSheet(); tab="today"; renderAll();
   if(failed){ openSettings(); toast(T(UI.wipePartial)(failed)); wipeArmed=true; const b=$("#wipeBtn"); if(b) b.textContent=T(UI.wipeConfirm); }

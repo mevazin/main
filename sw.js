@@ -1,7 +1,7 @@
 // Service worker: makes the app installable, keeps a fallback copy for
 // offline use, and shows athan notifications (and future web push).
-const CACHE = "todo-app-v2";
-const SHELL = ["./", "index.html", "yol.html", "supabase.min.js", "manifest.webmanifest", "icons/icon-192.png"];
+const CACHE = "todo-app-v3";
+const SHELL = ["./", "index.html", "yol.html", "supabase.min.js", "manifest.webmanifest", "privacy.html", "icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}));
@@ -29,7 +29,10 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((hit) => hit || caches.match("index.html")))
+      // The Yol tab asks for yol.html?embed=1: match without the query. The app itself is the
+      // fallback only for whole pages, never inside a frame or in place of another file.
+      .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) =>
+        hit || (req.mode === "navigate" && req.destination === "document" ? caches.match("index.html") : Response.error())))
   );
 });
 
