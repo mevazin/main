@@ -1166,7 +1166,8 @@
       if (name === "ledger") {
         // What was typed but not saved yet stays; the figures are still brought up to date.
         const fields = document.getElementById("panel-ledger").dataset.editing
-          ? ["bday", "puberty", "pubertyAge", "startedPraying"].map(id => document.getElementById(id)).map(el => [el, el.value]) : [];
+          ? ["bday", "puberty", "pubertyAge", "startedPraying"].map(id => document.getElementById(id))
+            .filter(el => el.value !== el.defaultValue).map(el => [el, el.value]) : [];
         syncLedgerUI();
         fields.forEach(([el, v]) => { el.value = v; });
       }
@@ -1623,6 +1624,8 @@
         upsertPrayerTodos(times, s.lastDate);
         cacheMonths();
       } catch (e) {
+        const now = loadPrayerSettings();
+        if (now.lat !== s.lat || now.lon !== s.lon || (document.getElementById("prayerMethod").value || method) !== method) return; // a newer request took over
         if (hadCache) {
           // Keep showing today's saved times, and say so when the user asked for an update.
           renderPrayerTimes(s);
@@ -1957,6 +1960,8 @@
       const ageVal = Number(L.pubertyAge);
       document.getElementById("pubertyAge").value = (Number.isFinite(ageVal) && ageVal > 0) ? ageVal : 15;
       document.getElementById("startedPraying").value = L.startedPraying || "";
+      // What was shown, to tell a field typed in from an untouched one.
+      ["bday", "puberty", "pubertyAge", "startedPraying"].map(id => document.getElementById(id)).forEach(el => { el.defaultValue = el.value; });
       const hintEl = document.getElementById("startedPrayingHint");
       const accHint = document.getElementById("accountabilityHint");
       const acc = accountabilityStart(L);
@@ -2669,7 +2674,7 @@
       if (prayerTimes && mins < toMins(prayerTimes.Fajr) && toMins(prayerTimes.Isha) > toMins(prayerTimes.Maghrib)) {
         const y = toDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
         if (!habitExists(items, y, "brush-pm") && !(doneMap[y] || []).includes("brush-pm") && !isAutoCompleted(y, "brush-pm") && !closedBeforeReset("brush-pm", y)) {
-          items.unshift({ text: "Brush teeth (night)", done: false, kind: "habit", habitId: "brush-pm", makeup: false, time: prayerTimes.Isha, date: y });
+          items.unshift({ text: "Brush teeth (night)", done: false, kind: "habit", habitId: "brush-pm", makeup: false, unseen: true, time: prayerTimes.Isha, date: y });
           changed = true;
         }
       }
