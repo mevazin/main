@@ -771,6 +771,10 @@ if(EMBED){ // inside mevazin there is no Guide and no Claude storage
   UI.privateNote={tr:"Bu cihazda saklanır; mevazin'e giriş yaptıysan hesabında da tutulur. Onu yalnız sen okuyabilirsin.",en:"Kept on this device; also in your mevazin account if you are signed in. Only you can read it."};
   UI.cueNote={tr:"Bu isteğe bağlı planın bir son tarihi yok; ara verebilir ya da değiştirebilirsin.",en:"There is no deadline for this optional plan. You can pause or change it."};
   UI.impSummary={tr:(a,b,c)=>`Bu dosya ${c} tarihinde indirilmiş: ${a} okunmuş ders, ${b} günlük kayıt. Geri yüklemek bu cihazdaki ve giriş yaptıysan mevazin hesabındaki Yol verilerinin yerine geçer.`,en:(a,b,c)=>`This file was exported on ${c}: ${a} studied lessons, ${b} day entries. Restoring replaces the Yol data on this device and, if you are signed in, in your mevazin account.`};
+  UI.introList={tr:UI.introList.tr.slice(),en:UI.introList.en.slice()};
+  UI.introList.tr[3]="Yol defterini Ayarlar'dan indirebilir, geri yükleyebilir ya da tamamen silebilirsin.";
+  UI.introList.en[3]="You can download, restore or delete your Yol notebook in Settings.";
+  UI.exportBtn={tr:"Yol defterimi indir (JSON)",en:"Download my Yol notebook (JSON)"};
   UI.wipeBtn={tr:"Yol defterimi sil",en:"Delete my Yol notebook"};
   UI.dataNote={tr:"Önceki günler bu cihazda tutulur ve uygulama onları kendiliğinden silmez; tarayıcı yer bulamazsa bir uyarı görürsün. Nerede tutulur: bu cihaz; mevazin'e giriş yaptıysan hesabın; indirdiğin dosyalar. Mezhebin hassas dinî bir veridir. Uygulama kendi tuttuklarını siler; daha önce indirdiğin dosyalar uygulama içinden silinemez.",en:"Earlier days stay on this device and the app does not prune them; if the browser runs out of space you will see a warning. Where it is kept: this device; your mevazin account if you are signed in; files you download. Your school is sensitive religious data. The app deletes what it keeps; files you downloaded earlier cannot be erased from inside the app."};
 }

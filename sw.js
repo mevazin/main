@@ -22,20 +22,26 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
-  event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
-        }
-        return res;
-      })
-      // The Yol tab asks for yol.html?embed=1: match without the query. The app itself is the
-      // fallback only for whole pages, never inside a frame or in place of another file.
-      .catch(() => caches.match(req).then((hit) => hit || caches.match(req, { ignoreSearch: true })).then((hit) =>
-        hit || (req.mode === "navigate" && req.destination === "document" ? caches.match("index.html") : Response.error())))
-  );
+  const online = fetch(req).then((res) => {
+    if (res.ok) {
+      const copy = res.clone();
+      event.waitUntil(caches.open(CACHE).then((c) => c.put(req, copy)));
+    }
+    return res;
+  });
+  // The Yol tab asks for yol.html?embed=1: match without the query.
+  const saved = () => caches.match(req).then((hit) => hit || caches.match(req, { ignoreSearch: true }));
+  // The app itself is the fallback only for whole pages, never inside a frame or in place of another file.
+  const offline = () => saved().then((hit) =>
+    hit || (req.mode === "navigate" && req.destination === "document" ? caches.match("index.html") : Response.error()));
+  if (req.mode !== "navigate") { event.respondWith(online.catch(offline)); return; }
+  // A weak signal can hang for a minute: after 4 seconds a page opens from the saved copy, while the
+  // new version still arrives in the background for the next time.
+  event.waitUntil(online.catch(() => {}));
+  event.respondWith(new Promise((resolve) => {
+    const timer = setTimeout(() => saved().then((hit) => { if (hit) resolve(hit); }).catch(() => {}), 4000);
+    online.then((res) => { clearTimeout(timer); resolve(res); }, () => { clearTimeout(timer); resolve(offline()); });
+  }));
 });
 
 self.addEventListener("push", (event) => {
