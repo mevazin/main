@@ -144,7 +144,7 @@ ul.plist li span{min-width:0}
 
 /* tabs */
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;z-index:5}
-.tabs .in{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;max-width:680px;width:100%}
+.tabs .in{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;max-width:680px;width:100%}
 .tabs button{border:0;background:none;border-radius:10px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.78rem;color:var(--muted)}
 .tabs button svg{width:22px;height:22px}
 .tabs button[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}

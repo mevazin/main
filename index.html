@@ -659,6 +659,7 @@
       btn.setAttribute("aria-label", LANG === "tr" ? "Switch to English" : "Türkçeye geç");
       btn.onclick = () => {
         try { localStorage.setItem(LANG_KEY, LANG === "tr" ? "en" : "tr"); } catch (_) {}
+        try { sessionStorage.setItem("mevazin-tab", (document.querySelector('.panel.active') || {}).id || ""); } catch (_) {} // same tab in the other language
         location.reload();
       };
       if (LANG !== "tr") return;
@@ -1495,27 +1496,31 @@
         });
         changed = true;
       }
-      // Yesterday's salah whose athan came while the app was closed: if the app was used that day, they can still
-      // be ticked, because the ledger counts them as owed. Nobody saw them open, so they cost no points.
+      // Salah of the last three days whose athan came while the app was closed: if the app was used that day, they
+      // can still be ticked, because the ledger counts them as owed. Nobody saw them open, so they cost no points.
       const now = new Date();
-      const y = toDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-      const doneY = Array.isArray(doneMap[y]) ? doneMap[y] : [];
+      const doneOn = (day) => Array.isArray(doneMap[day]) ? doneMap[day] : [];
       const byDay = (id) => ["Fajr", "Dhuhr", "Asr", "Maghrib"].includes(id); // last night's Isha and Witr come in after midnight too
-      const usedY = doneY.some(byDay) || items.some(it => it.kind === "prayer" && it.date === y && byDay(it.prayer)) ||
-        loadArchive().some(x => x && x.date === y && byDay(x.prayer));
-      const timesY = loadTimesCache(s).days[y] || s.times;
-      if (usedY) for (const name of ["Witr", "Isha", "Maghrib", "Asr", "Dhuhr", "Fajr"]) {
-        if (prayerTodoExists(items, y, name) || doneY.includes(name) || isAutoCompleted(y, name) || closedBeforeReset(name, y)) continue;
-        if (salahWindowEnd(name, y) > now) continue; // still open: added below
-        items.unshift({ text: "Salah · " + name, done: false, kind: "prayer", prayer: name, unseen: true, time: name === "Witr" ? timesY.Isha : timesY[name], date: y });
-        changed = true;
+      for (let back = 1; back <= 3; back++) {
+        const day = toDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - back));
+        const used = doneOn(day).some(byDay) || items.some(it => it.kind === "prayer" && it.date === day && byDay(it.prayer)) ||
+          loadArchive().some(x => x && x.date === day && byDay(x.prayer));
+        if (!used) continue;
+        const times = loadTimesCache(s).days[day] || s.times;
+        for (const name of ["Witr", "Isha", "Maghrib", "Asr", "Dhuhr", "Fajr"]) {
+          if (prayerTodoExists(items, day, name) || doneOn(day).includes(name) || isAutoCompleted(day, name) || closedBeforeReset(name, day)) continue;
+          if (salahWindowEnd(name, day) > now) continue; // still open: added below
+          items.unshift({ text: "Salah · " + name, done: false, kind: "prayer", prayer: name, unseen: true, time: name === "Witr" ? times.Isha : times[name], date: day });
+          changed = true;
+        }
       }
       // Before Fajr, last night's Isha and Witr are still due, even if the app was closed when Isha came in.
       const nowMins = now.getHours() * 60 + now.getMinutes();
       const ishaAfterMidnight = toMins(s.times.Isha) < toMins(s.times.Maghrib);
       if (nowMins < toMins(s.times.Fajr) && (!ishaAfterMidnight || nowMins >= toMins(s.times.Isha))) {
+        const y = toDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
         for (const name of ["Witr", "Isha"]) {
-          if (prayerTodoExists(items, y, name) || doneY.includes(name) || isAutoCompleted(y, name) || closedBeforeReset(name, y)) continue;
+          if (prayerTodoExists(items, y, name) || doneOn(y).includes(name) || isAutoCompleted(y, name) || closedBeforeReset(name, y)) continue;
           items.unshift({ text: "Salah · " + name, done: false, kind: "prayer", prayer: name, time: s.times.Isha, date: y });
           changed = true;
         }
@@ -2532,6 +2537,7 @@
       if (!isNight && !isMorning) return tr("Due {0}", row.time || "");
       const endName = isNight ? "Fajr" : "Dhuhr";
       const dueTime = habitArchiveTime(row.prayer, row.date, row.time);
+      if (!dueTime) return "";
       const s = loadPrayerSettings();
       const endTime = row.date === todayISO() && s.lastDate === row.date && s.times && s.times[endName]
         ? tr(" · until " + endName + " {0}", s.times[endName]) : "";
@@ -2563,9 +2569,9 @@
           const doneDay = r.completedAt ? toDayKey(new Date(r.completedAt)) : "";
           var label = escHtml(itemLabel(r));
           var isBrush = r.prayer === "brush-am" || r.prayer === "brush-pm";
-          var metaLine = escHtml((isBrush ? habitArchiveMeta(r) : tr("Athan {0}", r.time || "")) +
+          var metaLine = escHtml((isBrush ? habitArchiveMeta(r) : r.time ? tr("Athan {0}", r.time) : "") +
             (when && r.status !== "missed" ? tr(" · done {0}", (doneDay !== r.date ? longDate(doneDay) + " " : "") + when) : "") +
-            (!isBrush && (r.rakats|0) > 0 ? tr(" · {0} rakats", r.rakats|0) : ""));
+            (!isBrush && (r.rakats|0) > 0 ? tr(" · {0} rakats", r.rakats|0) : "")).replace(/^ · /, "");
           return '<div class="arch-item ' + cls + '"><div><div class="label">' + label +
             '</div><div class="meta">' + metaLine + '</div></div><div class="meta" style="color:' + statusColor + ';font-weight:650">' +
             tr(isBrush && cls !== "on-time" ? (cls === "missed" ? "not done" : "done late") : cls.replace("-", " ")) + '</div></div>';
@@ -2848,6 +2854,12 @@
       syncLedgerUI();
       veliSheet.close();
     };
+
+    try {
+      const tab = document.getElementById(String(sessionStorage.getItem("mevazin-tab") || "").replace(/^panel-/, "tab-") || "tab-todo");
+      sessionStorage.removeItem("mevazin-tab");
+      if (tab && tab.id !== "tab-todo") setTimeout(() => tab.click(), 0);
+    } catch (_) {}
 
     // Expose helpers for cloud sync module (refreshAppUI after applyCloudBlob)
     window.render = render;
