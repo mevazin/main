@@ -204,7 +204,7 @@
   <dialog class="sheet" id="veliSheet" aria-labelledby="veliStepInfoTitle">
     <div class="sheet-step" id="veliStepInfo">
       <h2 id="veliStepInfoTitle">mevazin points: <span id="veliSheetTotal">0</span></h2>
-      <p class="status" style="text-align:left">Points: a salah on time +2. A missed salah −1, then +1 if you make it up the same day, or −9 more if you don’t. Brushing on time +1, missed −1.</p>
+      <p class="status" style="text-align:left">Points: a salah on time +2. A missed salah −1, then +1 if you make it up the same day (Isha and Witr: by the end of the next day), or −9 more if you don’t. Brushing on time +1, missed −1.</p>
       <p class="status" style="text-align:left">Start fresh to begin logging again as if you just signed in. Your mevazin points, archive and salah ledger go back to zero; your todos and prayer settings stay.</p>
       <div class="sheet-actions">
         <button type="button" class="ghost" id="veliCloseBtn">Close</button>
@@ -326,7 +326,7 @@
       </label>
       <div id="prayerList" class="prayer-list"></div>
     </div>
-    <p class="hint">Times from Aladhan API using your GPS. On iPhone, athan alerts need the app on your Home Screen (Share → Add to Home Screen), opened from there. Sign in first: the Home Screen app starts empty and gets your records from your account. Alerts come only while the app is open on your screen; phones pause it in the background.</p>
+    <p class="hint">Times from Aladhan API using your GPS. On iPhone, athan alerts need the app on your Home Screen (Share → Add to Home Screen), opened from there. Sign in here first, then there too: the Home Screen app starts empty and gets your records from your account. Alerts come only while the app is open on your screen; phones pause it in the background.</p>
   </section>
 
 
@@ -460,7 +460,7 @@
       "Umm al-Qura": "Ümmü'l-Kurâ",
       "Egyptian": "Mısır",
       "Karachi": "Karaçi",
-      "Times from Aladhan API using your GPS. On iPhone, athan alerts need the app on your Home Screen (Share → Add to Home Screen), opened from there. Sign in first: the Home Screen app starts empty and gets your records from your account. Alerts come only while the app is open on your screen; phones pause it in the background.": "Vakitler, konumuna göre Aladhan servisinden gelir. iPhone'da ezan bildirimi için uygulamayı Ana Ekran'a ekle (Paylaş → Ana Ekrana Ekle) ve oradan aç. Önce giriş yap: Ana Ekran'daki uygulama boş başlar, kayıtlarını hesabından alır. Bildirim yalnızca uygulama ekranda açıkken gelir; telefonlar uygulamayı arka planda durdurur.",
+      "Times from Aladhan API using your GPS. On iPhone, athan alerts need the app on your Home Screen (Share → Add to Home Screen), opened from there. Sign in here first, then there too: the Home Screen app starts empty and gets your records from your account. Alerts come only while the app is open on your screen; phones pause it in the background.": "Vakitler, konumuna göre Aladhan servisinden gelir. iPhone'da ezan bildirimi için uygulamayı Ana Ekran'a ekle (Paylaş → Ana Ekrana Ekle) ve oradan aç. Önce burada, sonra orada giriş yap: Ana Ekran'daki uygulama boş başlar, kayıtlarını hesabından alır. Bildirim yalnızca uygulama ekranda açıkken gelir; telefonlar uygulamayı arka planda durdurur.",
       "Salah ledger": "Namaz defteri",
       "Enter birthday, accountability start, and optionally when you started praying (month–year). One day = 20 rakats (Fajr 2 + Dhuhr 4 + Asr 4 + Maghrib 3 + Isha 4 + Witr 3). Emphasized sunnah are not qada.": "Doğum tarihini, mükellefiyetin başladığı günü ve istersen düzenli namaza başladığın ayı gir. Bir gün = 20 rekât (sabah 2 + öğle 4 + ikindi 4 + akşam 3 + yatsı 4 + vitir 3). Müekked sünnetler kaza edilmez.",
       "Birthday": "Doğum tarihi",
@@ -551,7 +551,7 @@
       "No salah todos to clear.": "Listede kaldırılacak namaz yok.",
       "Remove all salah from the list ({0})? They are not counted as prayed.": "Listedeki bütün namazlar kaldırılsın mı ({0})? Kılınmış sayılmazlar.",
       "Cleared salah todos. New ones appear at the next athan.": "Namazlar listeden kaldırıldı. Yenileri bir sonraki ezanda eklenir.",
-      "Alerts aren't available in this browser. On iPhone: sign in so your records come along, then Share → Add to Home Screen, open the app from there and turn this on.": "Bu tarayıcıda bildirim yok. iPhone'da: kayıtların gelsin diye önce giriş yap, sonra Paylaş → Ana Ekrana Ekle; uygulamayı oradan aç ve bunu etkinleştir.",
+      "Alerts aren't available in this browser. On iPhone: sign in here so your records are in your account, then Share → Add to Home Screen, open the app from there, sign in and turn this on.": "Bu tarayıcıda bildirim yok. iPhone'da: kayıtların hesabında olsun diye önce burada giriş yap, sonra Paylaş → Ana Ekrana Ekle; uygulamayı oradan aç, giriş yap ve bunu etkinleştir.",
       "Notifications are not allowed for this site. Allow them in your browser settings.": "Bu site için bildirimlere izin yok. Tarayıcı ayarlarından izin ver.",
       "Athan · {0}": "Ezan · {0}",
       "It's time for {0} ({1})": "{0} vakti girdi ({1})",
@@ -602,7 +602,7 @@
       "Loaded data from your account": "Verilerin hesabından yüklendi",
       "Already up to date with your account": "Hesabınla aynı, güncel",
       "Cloud sync timed out — using this device’s data": "Eşitleme zaman aşımına uğradı: bu cihazdaki veriler kullanılıyor",
-      "Points: a salah on time +2. A missed salah −1, then +1 if you make it up the same day, or −9 more if you don’t. Brushing on time +1, missed −1.": "Puanlar: vaktinde kılınan namaz +2. Kaçan namaz −1; aynı gün kaza edersen +1, etmezsen −9 daha. Vaktinde diş fırçalama +1, kaçarsa −1.",
+      "Points: a salah on time +2. A missed salah −1, then +1 if you make it up the same day (Isha and Witr: by the end of the next day), or −9 more if you don’t. Brushing on time +1, missed −1.": "Puanlar: vaktinde kılınan namaz +2. Kaçan namaz −1; aynı gün kaza edersen +1 (yatsı ve vitir için ertesi günün sonuna kadar), etmezsen −9 daha. Vaktinde diş fırçalama +1, kaçarsa −1.",
       "Nothing is owed yet.": "Henüz borç yok.",
       "Cloud sync error: {0}": "Eşitleme hatası: {0}",
       "Could not save to your account: {0}. It will be tried again.": "Hesabına kaydedilemedi: {0}. Yeniden denenecek.",
@@ -1138,7 +1138,9 @@
       const top = f.getBoundingClientRect().top + window.scrollY;
       if (top > 0) f.style.height = Math.max(380, window.innerHeight - top - 8) + "px";
     }
-    window.addEventListener("resize", () => { if (document.getElementById("panel-yol").classList.contains("active")) sizeYol(); });
+    const yolResized = () => { if (document.getElementById("panel-yol").classList.contains("active")) sizeYol(); };
+    window.addEventListener("resize", yolResized);
+    if (window.ResizeObserver) new ResizeObserver(yolResized).observe(document.getElementById("authBar")); // the account line above it grows and shrinks
     function showTab(name) {
       if (name !== "todo") commitAllTicks(); // the other tabs show what a tick has changed
       ["todo", "tabata", "prayers", "ledger", "archive", "yol"].forEach(n => {
@@ -1663,7 +1665,7 @@
         e.target.checked = false;
         s.notify = false;
         savePrayerSettings(s);
-        statusEl.textContent = tr("Alerts aren't available in this browser. On iPhone: sign in so your records come along, then Share → Add to Home Screen, open the app from there and turn this on.");
+        statusEl.textContent = tr("Alerts aren't available in this browser. On iPhone: sign in here so your records are in your account, then Share → Add to Home Screen, open the app from there, sign in and turn this on.");
         return;
       }
       s.notify = e.target.checked;
