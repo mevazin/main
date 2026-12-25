@@ -793,7 +793,7 @@ function notifyAct(){
   if(!EMBED || window.parent===window) return;
   const d=S.today, kept=d.kept?S.profile.practices.find(x=>practiceKey(x)===d.kept):null, l=LBY[d.lesson];
   const text=kept?practiceText(kept):(l?actText(l):"");
-  try{ window.parent.postMessage({type:"mevazin-yol-act",date:d.date,commit:!!d.commit&&!!text,done:false,text},location.origin); }catch(e){}
+  try{ window.parent.postMessage({type:"mevazin-yol-act",date:d.date,commit:!!d.commit&&!!text,done:false,text,act:kept?d.kept:"l:"+d.lesson},location.origin); }catch(e){}
 }
 const practiceKey = x => x.id ? "l:"+x.id : "t:"+x.text;
 const isKept = id => S.profile.practices.some(x=>x.id===id);
@@ -1280,7 +1280,7 @@ function previewImport(text){
   const days={...(o.days||{})}; if(o.today && o.today.date) days[o.today.date]=days[o.today.date]||o.today;
   for(const k of Object.keys(days)){ if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||typeof days[k]!=="object") delete days[k]; else days[k]=normDay(days[k]); }
   pendingImport={profile:normProfile(scrub({...o.profile})),progress:normProgress(o.progress),days};
-  const nS=Object.keys(pendingImport.progress.studied).length, nD=Object.keys(days).length, when=String(o.exported||"").slice(0,10)||"?";
+  const nS=Object.keys(pendingImport.progress.studied).length, nD=Object.keys(days).length, ex=new Date(o.exported||NaN), when=isNaN(ex)?"?":new Intl.DateTimeFormat(lang()==="tr"?"tr-TR":"en-GB",{day:"numeric",month:"long",year:"numeric"}).format(ex);
   openSheet(`<h2 id="impT">${T(UI.impTitle)}</h2><p class="small">${T(UI.impSummary)(nS,nD,esc(when))}</p><div class="row"><button class="btn" type="button" id="impGo">${T(UI.impGo)}</button><button class="btn quiet" type="button" id="impCancel">${T(UI.cancel)}</button></div>`,"impT","#impGo");
 }
 async function applyImport(){

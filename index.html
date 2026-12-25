@@ -207,7 +207,7 @@
   <dialog class="sheet" id="veliSheet" aria-labelledby="veliStepInfoTitle">
     <div class="sheet-step" id="veliStepInfo">
       <h2 id="veliStepInfoTitle">mevazin points: <span id="veliSheetTotal">0</span></h2>
-      <p class="status" style="text-align:left">Points: a salah on time +2. A missed salah −1, then +1 if you make it up the same day (Isha and Witr: by the end of the next day), or −9 more if you don’t. Brushing on time +1, missed −1.</p>
+      <p class="status" style="text-align:left">Points: a salah on time +2. A missed salah −1, then +1 if you make it up the same day (Isha and Witr: by the end of the next day), or −9 more if you don’t. Brushing on time +1, missed −1. Salah added later because the app was closed don’t change your points.</p>
       <p class="status" style="text-align:left">Start fresh to begin logging again as if you just signed in. Your mevazin points, archive and salah ledger go back to zero; your todos and prayer settings stay. Unticked salah and brushing whose time has passed leave the list.</p>
       <div class="sheet-actions">
         <button type="button" class="ghost" id="veliCloseBtn">Close</button>
@@ -276,7 +276,7 @@
 
   <section id="panel-tabata" class="panel">
     <div class="timer-card">
-      <div id="phase" class="phase ready">Ready</div>
+      <div id="phase" class="phase ready" aria-live="polite">Ready</div>
       <div id="clock" class="clock">25:00</div>
       <div id="meta" class="meta">Round 0 / 4</div>
       <div class="controls">
@@ -606,7 +606,7 @@
       "Loaded data from your account": "Verilerin hesabından yüklendi",
       "Already up to date with your account": "Hesabınla aynı, güncel",
       "Cloud sync timed out — using this device’s data": "Eşitleme zaman aşımına uğradı: bu cihazdaki veriler kullanılıyor",
-      "Points: a salah on time +2. A missed salah −1, then +1 if you make it up the same day (Isha and Witr: by the end of the next day), or −9 more if you don’t. Brushing on time +1, missed −1.": "Puanlar: vaktinde kılınan namaz +2. Kaçan namaz −1; aynı gün kaza edersen +1 (yatsı ve vitir için ertesi günün sonuna kadar), etmezsen −9 daha. Vaktinde diş fırçalama +1, kaçarsa −1.",
+      "Points: a salah on time +2. A missed salah −1, then +1 if you make it up the same day (Isha and Witr: by the end of the next day), or −9 more if you don’t. Brushing on time +1, missed −1. Salah added later because the app was closed don’t change your points.": "Puanlar: vaktinde kılınan namaz +2. Kaçan namaz −1; aynı gün kaza edersen +1 (yatsı ve vitir için ertesi günün sonuna kadar), etmezsen −9 daha. Vaktinde diş fırçalama +1, kaçarsa −1. Uygulama kapalıyken vakti geçen ve sonradan listeye eklenen namazlar puanını değiştirmez.",
       "account error": "hesap hatası",
       "Connecting to your account…": "Hesabına bağlanılıyor…",
       "Nothing is owed yet.": "Henüz borç yok.",
@@ -631,6 +631,7 @@
       "Maghrib": "Akşam",
       "Isha": "Yatsı",
       "Witr": "Vitir",
+      "Changing the language stops the timer and clears dates you typed but did not save. Continue?": "Dil değişince sayaç durur, yazıp kaydetmediğin tarihler silinir. Devam edilsin mi?",
       "Yol": "Yol"
     };
     /** English text in, the user's language out; {0}, {1}… are filled from the other arguments. */
@@ -658,6 +659,8 @@
       btn.lang = LANG === "tr" ? "en" : "tr";
       btn.setAttribute("aria-label", LANG === "tr" ? "Switch to English" : "Türkçeye geç");
       btn.onclick = () => {
+        if ((running || document.getElementById("panel-ledger").dataset.editing) &&
+          !confirm(tr("Changing the language stops the timer and clears dates you typed but did not save. Continue?"))) return;
         try { localStorage.setItem(LANG_KEY, LANG === "tr" ? "en" : "tr"); } catch (_) {}
         try { sessionStorage.setItem("mevazin-tab", (document.querySelector('.panel.active') || {}).id || ""); } catch (_) {} // same tab in the other language
         location.reload();
@@ -1101,7 +1104,11 @@
       const items = load();
       // A committed act taken back and committed again gets a new id ("yol-<day>~<time>"),
       // because the removal of the first one is remembered for the other devices.
-      const i = items.findIndex(it => it && (it.id === id || String(it.id || "").startsWith(id + "~")));
+      const act = typeof m.act === "string" ? m.act.slice(0, 200) : "";
+      const mine = items.map((it, n) => it && (it.id === id || String(it.id || "").startsWith(id + "~")) ? n : -1).filter(n => n >= 0);
+      const pick = (f) => mine.find(n => f(items[n]));
+      // The same step first, then an open one (it is renamed). A finished step stays as it is when another one is chosen.
+      const i = [pick(it => act && it.act === act), pick(it => !it.done), pick(it => !act || !it.act)].find(n => n !== undefined) ?? -1;
       const removed = loadDeleted();
       const removedKeys = Object.keys(removed).filter(k => k === "todo:" + id || k.startsWith("todo:" + id + "~"));
       let changed = false;
@@ -1109,9 +1116,10 @@
         const text = m.text.slice(0, 300);
         if (i < 0) {
           if (removedKeys.some(k => !removed["uncommit:" + k])) return; // deleted by hand: stays deleted
-          items.unshift({ text, done: !!m.done, id: removedKeys.length ? id + "~" + Date.now() : id });
+          items.unshift({ text, done: !!m.done, id: removedKeys.length || mine.length ? id + "~" + Date.now() : id, act });
           changed = true;
         } else {
+          if (act && !items[i].done && items[i].act !== act) { items[i].act = act; changed = true; }
           if (items[i].text !== text) { items[i].text = text; items[i].at = Date.now(); changed = true; }
           if (m.done && !items[i].done) { items[i].done = true; items[i].at = Date.now(); changed = true; }
         }
@@ -1122,6 +1130,10 @@
         localStorage.setItem(DELETED_KEY, JSON.stringify(map));
         items.splice(i, 1);
         changed = true;
+      } else if (!mine.length && removedKeys.some(k => !removed["uncommit:" + k])) {
+        // Deleted by hand here and now taken back in Yol too: choosing it again adds it again.
+        removedKeys.forEach(k => { removed["uncommit:" + k] = new Date().toISOString(); });
+        localStorage.setItem(DELETED_KEY, JSON.stringify(removed));
       }
       if (changed) { save(items); render(); }
     }
@@ -1337,6 +1349,10 @@
       totalRounds = Math.max(1, Number(document.getElementById("rounds").value) || 4);
       setPhase("ready", workSecs());
     }));
+    // Show the number the timer really uses.
+    document.getElementById("workMin").addEventListener("change", (e) => { e.target.value = workSecs() / 60; });
+    document.getElementById("restMin").addEventListener("change", (e) => { e.target.value = restSecs() / 60; });
+    document.getElementById("rounds").addEventListener("change", (e) => { e.target.value = Math.max(1, Number(e.target.value) || 4); });
     document.getElementById("resetBtn").onclick = () => stopTimer(true);
 
     // Prayers
@@ -1602,7 +1618,8 @@
       const hadCache = !!(s.times && s.lastDate === todayISO());
       if (!quiet || !hadCache) statusEl.textContent = tr("Loading prayer times…");
       const method = document.getElementById("prayerMethod").value || s.method || "13";
-      const url = "https://api.aladhan.com/v1/timings?latitude=" + Number(s.lat).toFixed(2) +
+      const [yy, mm, dd] = todayISO().split("-"); // this device's day, not the server's
+      const url = "https://api.aladhan.com/v1/timings/" + dd + "-" + mm + "-" + yy + "?latitude=" + Number(s.lat).toFixed(2) +
         "&longitude=" + Number(s.lon).toFixed(2) + "&method=" + method;
       try {
         const res = await fetch(url, window.AbortSignal && AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : undefined);
