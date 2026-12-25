@@ -1488,8 +1488,9 @@
       const now = new Date();
       const y = toDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
       const doneY = Array.isArray(doneMap[y]) ? doneMap[y] : [];
-      const usedY = doneY.some(id => SALAH_SET.has(id)) || items.some(it => it.kind === "prayer" && it.date === y) ||
-          loadArchive().some(x => x && x.date === y && SALAH_SET.has(x.prayer));
+      const byDay = (id) => ["Fajr", "Dhuhr", "Asr", "Maghrib"].includes(id); // last night's Isha and Witr come in after midnight too
+      const usedY = doneY.some(byDay) || items.some(it => it.kind === "prayer" && it.date === y && byDay(it.prayer)) ||
+        loadArchive().some(x => x && x.date === y && byDay(x.prayer));
       const timesY = loadTimesCache(s).days[y] || s.times;
       if (usedY) for (const name of ["Witr", "Isha", "Maghrib", "Asr", "Dhuhr", "Fajr"]) {
         if (prayerTodoExists(items, y, name) || doneY.includes(name) || isAutoCompleted(y, name) || closedBeforeReset(name, y)) continue;
@@ -2045,6 +2046,10 @@
       document.getElementById(id).addEventListener("input", () => { document.getElementById("panel-ledger").dataset.editing = "1"; }));
     // The exact date wins over the age, so a newly typed age has to clear it.
     document.getElementById("pubertyAge").addEventListener("input", () => { document.getElementById("puberty").value = ""; });
+    function birthdayInYear(bday, year) {
+      const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+      return year + (bday.endsWith("-02-29") && !leap ? "-02-28" : bday.slice(4));
+    }
     function ledgerMsg(text) {
       const el = document.getElementById("ledgerMsg");
       el.hidden = !text;
@@ -2057,9 +2062,11 @@
       const oldBday = L.bday, oldPuberty = L.puberty;
       L.bday = document.getElementById("bday").value;
       L.puberty = document.getElementById("puberty").value;
-      // A date worked out from the birthday (the welcome form does that) follows a corrected birthday.
-      if (oldBday && L.bday && L.bday !== oldBday && L.puberty && L.puberty === oldPuberty &&
-          L.puberty === (Number(oldBday.slice(0, 4)) + (L.pubertyAge | 0)) + oldBday.slice(4)) L.puberty = "";
+      // The welcome form asks for the year only and takes the birthday in that year: a corrected birthday
+      // moves the day, never the year.
+      if (oldBday && L.bday && L.bday !== oldBday && L.puberty && L.puberty === oldPuberty && L.puberty.slice(4) === oldBday.slice(4)) {
+        L.puberty = birthdayInYear(L.bday, Number(L.puberty.slice(0, 4)));
+      }
       const ageRaw = Number(document.getElementById("pubertyAge").value);
       L.pubertyAge = (Number.isFinite(ageRaw) && ageRaw > 0) ? ageRaw : 15;
       L.startedPraying = document.getElementById("startedPraying").value || "";
@@ -2273,6 +2280,7 @@
         return;
       }
       if (status === "late") {
+        if (row.unseen) { awardSalahMakeup(date, prayer, false); return; } // the app was closed at its time: no points either way
         // Missed the timely window (−1), then makeup: +1 same calendar day, else 0.
         awardSalahMiss(date, prayer);
         awardSalahMakeup(date, prayer, !prayerDayOver(prayer, date, completedDay));
@@ -2472,6 +2480,7 @@
         status: st,
         rakats: SALAH_RAKATS[item.prayer] || 0
       };
+      if (item.unseen) row.unseen = true;
       try {
         // A miss from before the archive was cleared stays cleared.
         const cleared = archiveClearedAt();
@@ -2798,9 +2807,7 @@
         return;
       }
       // Only the year is known: use the birthday in that year, never later than today.
-      let puberty = year + bday.slice(4);
-      const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-      if (puberty.endsWith("-02-29") && !leap) puberty = year + "-02-28";
+      let puberty = birthdayInYear(bday, year);
       if (puberty > today) puberty = today;
       const L = loadLedger();
       L.bday = bday;
