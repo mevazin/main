@@ -50,6 +50,8 @@
     }
     dialog.sheet::backdrop { background: rgba(2, 6, 23, 0.7); }
     dialog.sheet h2 { color: var(--text); }
+    .prayer-row[hidden] { display: none; }
+    dialog.sheet input:focus { border-color: var(--accent) !important; }
     dialog.sheet label { display: block; font-size: 0.8rem; color: var(--muted); margin-top: 12px; }
     dialog.sheet input {
       display: block; width: 100%; margin-top: 6px; border: 1px solid #334155; background: var(--bg);
@@ -2068,10 +2070,10 @@
       // days that are credited from now on, so it must not pay for later days as well.
       L.makeup = L.qadaRegistered | 0;
       L.coveredOnTime = 0;
+      L.trackingStartedAt = L.coveredUntil = todayISO();
       L.coveredMakeup = Math.max(0, L.makeup - ((ledgerCounts(L) || {}).historical | 0));
-      L.coveredUntil = todayISO();
       L.qadaPending = emptyQadaPending();
-      L.trackingStartedAt = todayISO();
+      localStorage.removeItem(UNSAVED_TICKS_KEY); // they belong to the counters just set to 0
       saveLedger(L);
       syncLedgerUI();
     };
@@ -2722,6 +2724,7 @@
       localStorage.setItem(habitDoneKey, JSON.stringify(habitDone));
       save(items);
       RESET_CLEARS.forEach(k => localStorage.removeItem(k));
+      localStorage.removeItem(UNSAVED_TICKS_KEY); // or signing in later would count them again
       render();
       syncLedgerUI();
       renderArchive();
@@ -3146,18 +3149,24 @@
           if (M[f] == null) delete L[f]; else L[f] = M[f];
         }
         if (!M.trackingStartedAt) return;
-        // The account's ticks up to that day are credited as prayed too, so they must not pay again.
-        let onTime = M.coveredOnTime | 0, late = M.coveredMakeup | 0;
-        const here = new Set(mine.archive.map(x => x && archiveSemanticKey(x.date || "", x.prayer)));
-        let rows = [];
-        try { rows = typeof cloudArchive === "string" ? JSON.parse(cloudArchive) : cloudArchive; } catch (_) {}
-        for (const x of Array.isArray(rows) ? rows : []) {
-          if (!x || !SALAH_RAKATS[x.prayer] || !x.date || x.date > M.trackingStartedAt || here.has(archiveSemanticKey(x.date, x.prayer))) continue;
-          if (x.status === "on-time") onTime += SALAH_RAKATS[x.prayer];
-          if (x.status === "late") late += SALAH_RAKATS[x.prayer];
+        // Ticks up to that day, here or in the account, are credited as prayed, so they must not pay again:
+        // everything counted, except what the two archives show for the days after it.
+        let cloudRows = [];
+        try { cloudRows = typeof cloudArchive === "string" ? JSON.parse(cloudArchive) : cloudArchive; } catch (_) {}
+        const best = new Map(), rank = (x) => ARCHIVE_STATUS_RANK[x.status] || 0;
+        for (const x of [...mine.archive, ...(Array.isArray(cloudRows) ? cloudRows : [])]) {
+          if (!x || !SALAH_RAKATS[x.prayer] || !(x.date > M.trackingStartedAt)) continue;
+          const key = archiveSemanticKey(x.date, x.prayer);
+          if (!best.has(key) || rank(x) > rank(best.get(key))) best.set(key, x);
         }
-        L.coveredOnTime = Math.min(onTime, L.onTime | 0);
-        L.coveredMakeup = Math.min(late, L.makeup | 0);
+        let onTimeAfter = 0, lateAfter = 0;
+        for (const x of best.values()) {
+          if (x.status === "on-time") onTimeAfter += SALAH_RAKATS[x.prayer];
+          if (x.status === "late") lateAfter += SALAH_RAKATS[x.prayer];
+        }
+        const spareQada = Math.max(0, (M.coveredMakeup | 0) - Math.max(0, (M.makeup | 0) - q)); // see "Restart tracking"
+        L.coveredOnTime = Math.max(0, (L.onTime | 0) - onTimeAfter);
+        L.coveredMakeup = Math.max(0, (L.makeup | 0) - (L.qadaRegistered | 0) - lateAfter) + spareQada;
       }
 
       /** Take back what this device added for a prayer the account already counts from another device. */
@@ -3213,7 +3222,9 @@
           // ignore the cloud's stale progress.
           const cloudReset = typeof data.keys[RESET_KEY] === "string" ? data.keys[RESET_KEY] : "";
           // Records made signed out, being added to an account: neither side's fresh start wipes the other.
-          const mine = addingRecords ? { ledger: parseDoneMapJson(localStorage.getItem("todo-app-ledger-v1")), archive: loadArchive() } : null;
+          const adding = addingRecords;
+          addingRecords = false; // for this one merge only
+          const mine = adding ? { ledger: parseDoneMapJson(localStorage.getItem("todo-app-ledger-v1")), archive: loadArchive() } : null;
           if (mine) {
             for (const [k, v] of [[RESET_KEY, cloudReset], [ARCHIVE_CLEARED_KEY, data.keys[ARCHIVE_CLEARED_KEY]]]) {
               if (typeof v === "string" && v) _setItem(k, v); else _removeItem(k);
@@ -3671,7 +3682,6 @@
             lastCloudData = row.data;
             if (owner !== user.id) _removeItem("todo-app-first-use-v1"); // the account was in use before: its salah count as usual
             const applied = !!applyCloudBlob(row.data, ownLostSave(row.data) || storedBase(user.id) || lastSyncedKeys);
-            addingRecords = false;
             rememberSynced(user.id, row.data.keys);
             // Status only after fetch finishes — never claim "loaded" early or when nothing changed
             if (applied) setStatus(tr("Loaded data from your account"), "ok");
@@ -3685,6 +3695,7 @@
             ? tr("Cloud sync timed out — using this device’s data")
             : tr("Your account could not be loaded. Your data is on this device; it will be tried again."), "err");
         } finally {
+          addingRecords = false;
           // syncReady first so inject→save schedules a real cloud push (empty cloud [] must not stick)
           // If the first look at the account failed, nothing is saved until it succeeds (tried again
           // when the connection or the app comes back), so the question above can't be skipped.
