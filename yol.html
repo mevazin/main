@@ -487,7 +487,7 @@ const UI = {
  guideErr:{tr:"Yanıt alınamadı. Biraz sonra yeniden dene.",en:"No answer came back. Try again in a moment."},
  suggest:[{tr:"Bugünkü dersi günlük hayatıma nasıl uygularım?",en:"How do I apply today's lesson in my daily life?"},{tr:"Farzlarda eksiğim var; kaza namazına nasıl başlarım?",en:"I have gaps in my obligations. How do I start making up prayers?"},{tr:"İhyâ'yı okumaya nereden başlamalıyım?",en:"Where should I start reading the Ihya?"}],
  storeDb:{tr:"Kayıtların bu cihazda ve Claude içindeki özel uygulama depolamanda saklanıyor.",en:"Your entries are kept on this device and in your private app storage inside Claude."},
- storeEmbed:{tr:"Kayıtların bu tarayıcıda saklanıyor. mevazin'e giriş yaptıysan hesabına da kaydedilir; onları yalnız sen görebilirsin.",en:"Your entries are kept in this browser. If you are signed in to mevazin, they are also saved to your account, where only you can read them."},
+ storeEmbed:{tr:"Kayıtların bu tarayıcıda saklanıyor. mevazin'e giriş yaptıysan hesabına da kaydedilir; başka hiçbir kullanıcı onları göremez.",en:"Your entries are kept in this browser. If you are signed in to mevazin, they are also saved to your account, where no other user can read them."},
  storeLocal:{tr:"Kayıtların yalnız bu tarayıcıda saklanıyor. Tarayıcı bir süre kullanılmayan verileri silebilir; yedek için verilerini indir.",en:"Your entries are kept in this browser only. Browsers may clear data that has not been used for a while; download your data as a backup."},
  saved:{tr:"Kaydedildi",en:"Saved"},
  profile:{tr:"Profil",en:"Profile"},
@@ -519,6 +519,7 @@ const UI = {
  remove:{tr:"Çıkar",en:"Remove"},
  full:{tr:"Liste dolu (3). Önce birini çıkar.",en:"Your list is full (3). Remove one first."},
  weekLink:{tr:"Bu haftaya bakış (isteğe bağlı)",en:"Look back on the week (optional)"},
+ notesLink:{tr:"Önceki notlarım",en:"My earlier notes"},
  weekTitle:{tr:"Bu haftaya bakış",en:"Look back on the week"},
  weekIntro:{tr:"İstersen bu hafta denediğin uygulamalara göz at: saklamak, küçültmek ya da başkasıyla değiştirmek istediğin var mı? Bakmasan da olur; hiçbir şey eksik sayılmaz.",en:"If you like, glance at the practices you tried this week: any you want to keep, make smaller or swap? You can skip this; nothing counts as missed."},
  weekNone:{tr:"Bu hafta denenmiş bir uygulama kaydı yok. Sorun değil.",en:"No practices tried this week on record. That's fine."},
@@ -741,9 +742,11 @@ async function connect(){
 const sameDay=(a,b)=>["reflect","shukr","niyet","instead","commit","lesson"].every(k=>(a[k]||"")===(b[k]||""));
 function stampVisit(){ if(S.profile.lastVisit!==todayKey()){S.profile.lastVisit=todayKey();save("profile",true);} }
 
+let typedAt=0;
 function checkDay(){
   const k=todayKey();
   if(S.today.date===k) return false;
+  if(Date.now()-typedAt<180000) return false; // writing past midnight: it stays that day's note until you stop
   if(mode==="db") flush();
   if(hasContent(S.today)) S.days[S.today.date]=S.today;
   S.today=newDay(); marksLoad();
@@ -768,7 +771,7 @@ const $ = s => document.querySelector(s);
 const FIXED_LANG = EMBED && (askedLang==="tr"||askedLang==="en");
 const lang = () => (FIXED_LANG ? askedLang : S.profile.lang)==="tr"?"tr":"en";
 if(EMBED){ // inside mevazin there is no Guide and no Claude storage
-  UI.privateNote={tr:"Bu cihazda saklanır; mevazin'e giriş yaptıysan hesabında da tutulur. Onu yalnız sen okuyabilirsin.",en:"Kept on this device; also in your mevazin account if you are signed in. Only you can read it."};
+  UI.privateNote={tr:"Bu cihazda saklanır; mevazin'e giriş yaptıysan hesabında da tutulur. Başka hiçbir kullanıcı okuyamaz.",en:"Kept on this device; also in your mevazin account if you are signed in. No other user can read it."};
   UI.cueNote={tr:"Bu isteğe bağlı planın bir son tarihi yok; ara verebilir ya da değiştirebilirsin.",en:"There is no deadline for this optional plan. You can pause or change it."};
   UI.impSummary={tr:(a,b,c)=>`Bu dosya ${c} tarihinde indirilmiş: ${a} okunmuş ders, ${b} günlük kayıt. Geri yüklemek bu cihazdaki ve giriş yaptıysan mevazin hesabındaki Yol verilerinin yerine geçer.`,en:(a,b,c)=>`This file was exported on ${c}: ${a} studied lessons, ${b} day entries. Restoring replaces the Yol data on this device and, if you are signed in, in your mevazin account.`};
   UI.introList={tr:UI.introList.tr.slice(),en:UI.introList.en.slice()};
@@ -898,7 +901,7 @@ function renderToday(){
      ${step(3,false,T(UI.s3),T(UI.s3h),actInner)}
      ${step(4,!!(d.shukr.trim()||d.niyet.trim()),T(UI.s4),T(UI.s4h),reviewInner)}
     </div></div>
-    <div class="row"><button type="button" class="btn quiet" id="weekBtn">${T(UI.weekLink)}</button></div>
+    <div class="row"><button type="button" class="btn quiet" id="weekBtn">${T(UI.weekLink)}</button>${noteDays().length?`<button type="button" class="btn quiet" id="notesBtn">${T(UI.notesLink)}</button>`:""}</div>
     ${helpCard()}
     <p class="small muted">${storeText()} <span class="syncline" id="syncLine">${esc(syncText())}</span></p>
    </div>`;
@@ -1060,6 +1063,15 @@ function trapTab(e){
   else if(!e.shiftKey && document.activeElement===last){ e.preventDefault(); first.focus(); }
 }
 
+// Notes of earlier days, newest first, to read; each day starts with empty boxes.
+const NOTES=[["reflect","s2"],["instead","insteadL"],["shukr","m1"],["niyet","m3"]];
+const noteDays=()=>Object.keys(S.days).filter(k=>k<S.today.date&&NOTES.some(([f])=>(S.days[k][f]||"").trim())).sort().reverse();
+function openNotesList(){
+  const day=k=>{const [y,m,d]=k.split("-").map(Number); return new Intl.DateTimeFormat(lang()==="tr"?"tr-TR":"en-GB",{day:"numeric",month:"long",year:"numeric"}).format(new Date(y,m-1,d));};
+  openSheet(`
+    <div class="row" style="justify-content:space-between"><h2 id="ntT">${T(UI.notesLink)}</h2><button class="iconbtn" type="button" data-close>${T(UI.close)}</button></div>
+    ${noteDays().map(k=>`<div class="card flat stack"><h3>${day(k)}</h3>${NOTES.filter(([f])=>(S.days[k][f]||"").trim()).map(([f,l])=>`<div><p class="small muted">${T(UI[l])}</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(S.days[k][f].trim())}</p></div>`).join("")}</div>`).join("")}`,"ntT");
+}
 function openWeek(prefill){
   const s0=addDays(todayKey(),-6);
   const entries=Object.entries(S.progress.practice).filter(([d,v])=>d>=s0&&v);
@@ -1168,6 +1180,7 @@ document.addEventListener("click", e=>{
   if(el.id==="keepBtn"){ keepPractice({id:currentLesson().id}); return; }
   if(el.dataset.unkeep!==undefined){ const x=S.profile.practices.splice(+el.dataset.unkeep,1)[0]; if(x && S.today.kept===practiceKey(x)){ S.today.kept=null; S.today.commit=false; syncPractice(); save("today"); } save("profile"); renderToday(); if($("#sheet")) openWeek(); return; }
   if(el.id==="weekBtn"){ openWeek(); return; }
+  if(el.id==="notesBtn"){ openNotesList(); return; }
   if(el.dataset.wkeep){ keepPractice({id:el.dataset.wkeep}); openWeek(); return; }
   if(el.dataset.wlight){ const n=$("#wlightMsg"); if(n){ n.hidden=false; } const f=$("#ownIn"); if(f){ f.value=T(LBY[el.dataset.wlight].p); f.focus(); } return; }
   if(el.dataset.wrepl){ const i=S.profile.practices.findIndex(x=>x.id===el.dataset.wrepl); if(i>=0){ S.profile.practices.splice(i,1); save("profile"); } closeSheet(); tab="path"; renderAll(); window.scrollTo(0,0); return; }
@@ -1212,6 +1225,7 @@ document.addEventListener("click", e=>{ if(e.target.id==="sheet") closeSheet(); 
 document.addEventListener("keydown", e=>{ if(e.key==="Escape" && $("#sheet")) closeSheet(); trapTab(e); });
 document.addEventListener("input", e=>{
   const id=e.target.id;
+  if(/^(reflectTa|shukrIn|niyetIn|insteadIn)$/.test(id)) typedAt=Date.now();
   if(id==="reflectTa"){ S.today.reflect=e.target.value; save("today"); }
   else if(id==="shukrIn"){ S.today.shukr=e.target.value; save("today"); }
   else if(id==="niyetIn"){ S.today.niyet=e.target.value; save("today"); }

@@ -73,7 +73,7 @@
     .panel.active { display: block; }
     #yolFrame { display: block; width: 100%; height: calc(100dvh - 150px); min-height: 380px; border: 0; border-radius: 12px; background: transparent; }
     .row { display: flex; gap: 8px; margin-bottom: 16px; }
-    input[type="text"], input[type="number"], select {
+    input[type="text"], input[type="number"], input[type="date"], input[type="month"], select {
       flex: 1; border: 1px solid #334155; background: var(--card); color: var(--text);
       border-radius: 12px; padding: 12px 14px; font-size: 16px; outline: none; width: 100%;
     }
@@ -241,7 +241,7 @@
   <div class="auth-bar" id="authBar">
     <div class="auth-info">
       <span id="authEmail" class="auth-email" hidden></span>
-      <span id="authHint" class="auth-hint">Without login, data stays on this device. Sign in to sync it to your account across devices.</span>
+      <span id="authHint" class="auth-hint">Without login, data stays on this device, and the browser may clear it if you don’t open the app for a while. Sign in to keep it and see it on all your devices.</span>
     </div>
     <div class="auth-actions">
       <button type="button" class="secondary" id="signInGoogleBtn">Sign in with Google</button>
@@ -292,7 +292,7 @@
         <select id="focusTask" aria-labelledby="focusTaskHead"><option value="">— none —</option></select>
       </div>
     </div>
-    <p class="hint">Beeps on phase change when sound is allowed. The screen stays on while the timer runs.</p>
+    <p class="hint">Beeps on phase change when sound is allowed. The screen stays on while the timer runs, where the phone allows it.</p>
   </section>
 
   <section id="panel-prayers" class="panel">
@@ -326,7 +326,7 @@
       </label>
       <div id="prayerList" class="prayer-list"></div>
     </div>
-    <p class="hint">Times from Aladhan API using your GPS. On iPhone, athan alerts need the app on your Home Screen (Share → Add to Home Screen), opened from there. Sign in here first, then there too: the Home Screen app starts empty and gets your records from your account. Alerts come only while the app is open on your screen; phones pause it in the background.</p>
+    <p class="hint">Times come from the Aladhan API for the saved place. In another city, tap “Use my location” again. On iPhone, athan alerts need the app on your Home Screen (Share → Add to Home Screen), opened from there. Sign in here first, then there too: the Home Screen app starts empty and gets your records from your account. Alerts come only while the app is open on your screen; phones pause it in the background.</p>
   </section>
 
 
@@ -360,7 +360,7 @@
         <div class="prayer-row" style="border-left:3px solid var(--danger);padding-left:8px"><span class="name">Historical debt before started praying (red)</span><span class="time" id="statHistorical" style="color:var(--danger)">0</span></div>
         <div class="prayer-row" style="border-left:3px solid var(--ok);padding-left:8px"><span class="name">Assumed covered since started praying (until Calculate)</span><span class="time" id="statAssumed" style="color:var(--ok)">0</span></div>
         <div class="prayer-row"><span class="name">Days assumed covered</span><span class="time" id="statAssumedDays">0</span></div>
-        <div class="prayer-row"><span class="name">Live tracking days (after Calculate)</span><span class="time" id="statActiveDays">0</span></div>
+        <div class="prayer-row" id="rowActiveDays"><span class="name">Live tracking days (after Calculate)</span><span class="time" id="statActiveDays">0</span></div>
         <div class="prayer-row" style="border-left:3px solid var(--ok);padding-left:8px"><span class="name">On time rakats (green)</span><span class="time" id="statGreen" style="color:var(--ok)">0</span></div>
         <div class="prayer-row" style="border-left:3px solid #fb923c;padding-left:8px"><span class="name">Made-up rakats (orange)</span><span class="time" id="statOrange" style="color:#fb923c">0</span></div>
         <div class="prayer-row" style="border-left:3px solid var(--danger);padding-left:8px"><span class="name">Missed / still owed rakats, with all of today (red)</span><span class="time" id="statRed" style="color:var(--danger)">0</span></div>
@@ -425,7 +425,7 @@
       "Not signed in. The records on this device were not changed.": "Giriş yapılmadı. Bu cihazdaki kayıtlar değişmedi.",
       "This device has records made without signing in. Add them to this account? If they belong to someone else, choose Cancel: you will be signed out and nothing is mixed.": "Bu cihazda giriş yapmadan tutulmuş kayıtlar var. Bu hesaba eklensin mi? Başkasına aitse kabul etme: çıkış yapılır ve hiçbir şey karışmaz.",
       "Write the month you started praying as year-month, e.g. 2015-03; it can’t be in the future.": "Namaza başladığın ayı yıl-ay olarak yaz, ör. 2015-03; gelecekte bir ay olamaz.",
-      "Without login, data stays on this device. Sign in to sync it to your account across devices.": "Giriş yapmazsan veriler bu cihazda kalır. Tüm cihazlarında aynı olması için giriş yap.",
+      "Without login, data stays on this device, and the browser may clear it if you don’t open the app for a while. Sign in to keep it and see it on all your devices.": "Giriş yapmazsan veriler yalnız bu cihazda kalır; uygulama bir süre açılmazsa tarayıcı onları silebilir. Saklamak ve tüm cihazlarında görmek için giriş yap.",
       "Sign in with Google": "Google ile giriş yap",
       "Sign out": "Çıkış yap",
       "Todos": "Yapılacaklar",
@@ -445,7 +445,7 @@
       "Prep (min)": "Hazırlık (dk)",
       "Focus task (optional)": "Odaklanılacak iş (isteğe bağlı)",
       "— none —": "— yok —",
-      "Beeps on phase change when sound is allowed. The screen stays on while the timer runs.": "Ses açıksa her geçişte uyarı sesi çalar. Sayaç çalışırken ekran açık kalır.",
+      "Beeps on phase change when sound is allowed. The screen stays on while the timer runs, where the phone allows it.": "Ses açıksa her geçişte uyarı sesi çalar. Sayaç çalışırken, telefon izin veriyorsa ekran açık kalır.",
       "Today’s athan": "Bugünün ezan vakitleri",
       "Finding your location…": "Konumun bulunuyor…",
       "Use my location": "Konumumu kullan",
@@ -460,7 +460,7 @@
       "Umm al-Qura": "Ümmü'l-Kurâ",
       "Egyptian": "Mısır",
       "Karachi": "Karaçi",
-      "Times from Aladhan API using your GPS. On iPhone, athan alerts need the app on your Home Screen (Share → Add to Home Screen), opened from there. Sign in here first, then there too: the Home Screen app starts empty and gets your records from your account. Alerts come only while the app is open on your screen; phones pause it in the background.": "Vakitler, konumuna göre Aladhan servisinden gelir. iPhone'da ezan bildirimi için uygulamayı Ana Ekran'a ekle (Paylaş → Ana Ekrana Ekle) ve oradan aç. Önce burada, sonra orada giriş yap: Ana Ekran'daki uygulama boş başlar, kayıtlarını hesabından alır. Bildirim yalnızca uygulama ekranda açıkken gelir; telefonlar uygulamayı arka planda durdurur.",
+      "Times come from the Aladhan API for the saved place. In another city, tap “Use my location” again. On iPhone, athan alerts need the app on your Home Screen (Share → Add to Home Screen), opened from there. Sign in here first, then there too: the Home Screen app starts empty and gets your records from your account. Alerts come only while the app is open on your screen; phones pause it in the background.": "Vakitler, kayıtlı konum için Aladhan servisinden gelir. Başka bir şehirdeysen “Konumumu kullan”a yeniden dokun. iPhone'da ezan bildirimi için uygulamayı Ana Ekran'a ekle (Paylaş → Ana Ekrana Ekle) ve oradan aç. Önce burada, sonra orada giriş yap: Ana Ekran'daki uygulama boş başlar, kayıtlarını hesabından alır. Bildirim yalnızca uygulama ekranda açıkken gelir; telefonlar uygulamayı arka planda durdurur.",
       "Salah ledger": "Namaz defteri",
       "Enter birthday, accountability start, and optionally when you started praying (month–year). One day = 20 rakats (Fajr 2 + Dhuhr 4 + Asr 4 + Maghrib 3 + Isha 4 + Witr 3). Emphasized sunnah are not qada.": "Doğum tarihini, mükellefiyetin başladığı günü ve istersen düzenli namaza başladığın ayı gir. Bir gün = 20 rekât (sabah 2 + öğle 4 + ikindi 4 + akşam 3 + yatsı 4 + vitir 3). Müekked sünnetler kaza edilmez.",
       "Birthday": "Doğum tarihi",
@@ -562,13 +562,13 @@
       "Not set — counting from accountability start. Set month–year so years before you started praying stay red historical debt; days after that until Calculate are assumed covered.": "Girilmedi: sayım mükellefiyetten başlıyor. Ayı girersen, namaza başlamadan önceki yıllar kırmızı borç olarak kalır; o aydan hesaplama gününe kadar olan günler kılınmış sayılır.",
       "Started praying set. Press Save & calculate to credit days from that month through today as already prayed, keep historical debt red, and start live miss tracking from tomorrow. Saving again later keeps your counters.": "Ay girildi. Kaydet ve hesapla'ya basınca o aydan bugüne kadarki günler kılınmış sayılır, önceki borç kırmızı kalır, takip yarın başlar. Sonradan yeniden kaydetmek sayaçları silmez.",
       "Historical red = accountability → day before started praying. Assumed covered = started praying → {0}. Live misses = after that date.": "Kırmızı eski borç = mükellefiyetten namaza başlayana kadar. Kılınmış sayılan = namaza başladığın aydan {0} gününe kadar. Takip = o günden sonrası.",
-      "Tracking started: {0}. Assumed covered {1} days ({2} rakats). Live window: {3} days.": "Takip başlangıcı: {0}. Kılınmış sayılan {1} gün ({2} rekât). Takip edilen: {3} gün.",
+      "Tracking started: {0}. Assumed covered {1} day(s) ({2} rakats). Live window: {3} day(s).": "Takip başlangıcı: {0}. Kılınmış sayılan {1} gün ({2} rekât). Takip edilen: {3} gün.",
       "Not yet calculated — preview credits started-praying days through today as assumed covered. Press Save & calculate to lock tracking start.": "Henüz hesaplanmadı: ön izlemede namaza başladığın aydan bugüne kadarki günler kılınmış sayılır. Takibi başlatmak için Kaydet ve hesapla'ya bas.",
       "Ledger balanced — green + orange cover historical + live missed rakats.": "Borç kalmadı: yeşil ve turuncu, eski borcu ve takipteki eksikleri karşılıyor.",
       "{0} rakats still owed (red, 20/day fard+witr): historical {1} + live {2} − green {3} − orange {4}. Assumed covered {5} not counted as missed.": "Kalan {0} rekât (kırmızı, günde 20: farz+vitir): eski borç {1} + takip {2} − yeşil {3} − turuncu {4}. Kılınmış sayılan {5} rekât buna dahil değil.",
       "{0} rakats still missed / owed (red, 20/day fard+witr).": "Kalan {0} rekât (kırmızı, günde 20: farz+vitir).",
       "{0} rakats each": "{0} rekât",
-      "Pending: <strong>{0} rakats</strong> (~{1} days). Register adds to made-up (orange) and pays oldest red debt first.": "Bekleyen: <strong>{0} rekât</strong> (~{1} gün). Kaydedince turuncuya eklenir ve önce en eski borç azalır.",
+      "Pending: <strong>{0} rakats</strong> (~{1} day(s)). Register adds to made-up (orange) and pays oldest red debt first.": "Bekleyen: <strong>{0} rekât</strong> (~{1} gün). Kaydedince turuncuya eklenir ve önce en eski borç azalır.",
       "Enter birthday or an accountability start date.": "Doğum tarihini ya da mükellefiyet gününü gir.",
       "Restart tracking will reset the ticked salah counters (on time and late) to 0 and restart tracking from today. Days since the last start will count as already prayed. The qada you registered and the historical debt stay. Continue?": "Takibi yeniden başlatırsan işaretlediğin namazların sayaçları (vaktinde ve geç) sıfırlanır ve takip bugünden başlar. Son başlangıçtan bu yana geçen günler kılınmış sayılır. Kaydettiğin kaza ve eski borç kalır. Devam edilsin mi?",
       "Nothing to register — tap prayers first (e.g. 1× each = 20 rakats / one day).": "Kaydedilecek bir şey yok: önce namazlara dokun (her birine 1× = 20 rekât / bir gün).",
@@ -585,7 +585,7 @@
       "no connection": "bağlantı yok",
       "done late": "geç yapıldı",
       "Istanbul": "İstanbul",
-      "Your location ({0}, {1})": "Konumun ({0}, {1})",
+      "Saved place ({0}, {1})": "Kayıtlı konum ({0}, {1})",
       "Remove {0} from the list? It is not counted as prayed.": "Listeden kaldırılsın mı: {0}? Kılınmış sayılmaz.",
       "No connection. Your data is on this device and will sync when you are back online.": "Bağlantı yok. Verilerin bu cihazda; bağlantı gelince eşitlenecek.",
       "No connection. Try again when you are online.": "Bağlantı yok. Bağlantı gelince yeniden dene.",
@@ -603,9 +603,11 @@
       "Already up to date with your account": "Hesabınla aynı, güncel",
       "Cloud sync timed out — using this device’s data": "Eşitleme zaman aşımına uğradı: bu cihazdaki veriler kullanılıyor",
       "Points: a salah on time +2. A missed salah −1, then +1 if you make it up the same day (Isha and Witr: by the end of the next day), or −9 more if you don’t. Brushing on time +1, missed −1.": "Puanlar: vaktinde kılınan namaz +2. Kaçan namaz −1; aynı gün kaza edersen +1 (yatsı ve vitir için ertesi günün sonuna kadar), etmezsen −9 daha. Vaktinde diş fırçalama +1, kaçarsa −1.",
+      "account error": "hesap hatası",
+      "Connecting to your account…": "Hesabına bağlanılıyor…",
       "Nothing is owed yet.": "Henüz borç yok.",
-      "Cloud sync error: {0}": "Eşitleme hatası: {0}",
-      "Could not save to your account: {0}. It will be tried again.": "Hesabına kaydedilemedi: {0}. Yeniden denenecek.",
+      "Your account could not be loaded. Your data is on this device; it will be tried again.": "Hesabın yüklenemedi. Verilerin bu cihazda; yeniden denenecek.",
+      "Could not save to your account. It will be tried again.": "Hesabına kaydedilemedi. Yeniden denenecek.",
       "Signed in": "Giriş yapıldı",
       "Signed in — changes sync to your account. Signing out saves your data to your account and removes it from this device.": "Giriş yapıldı: değişiklikler hesabınla eşitlenir. Çıkış yaparsan verilerin hesabına kaydedilir ve bu cihazdan silinir.",
       "Opening Google sign-in…": "Google girişi açılıyor…",
@@ -1361,7 +1363,7 @@
     /** Which place the times are for, so old Istanbul times aren't mistaken for another city's. */
     function placeText(s) {
       if (s.lat === ISTANBUL.lat && s.lon === ISTANBUL.lon) return tr("Istanbul");
-      return tr("Your location ({0}, {1})", Number(s.lat).toFixed(2), Number(s.lon).toFixed(2));
+      return tr("Saved place ({0}, {1})", Number(s.lat).toFixed(2), Number(s.lon).toFixed(2));
     }
     let shownNext = "";
     /** Move the "next" mark on while the Prayers tab stays open. */
@@ -1880,7 +1882,8 @@
       let historicalDays = 0;
       let prayStart = start;
       if (start < started) {
-        const histEnd = new Date(started.getFullYear(), started.getMonth(), 0);
+        let histEnd = new Date(started.getFullYear(), started.getMonth(), 0);
+        if (trackDate && trackDate < histEnd) histEnd = trackDate; // later days are already counted as tracked
         if (histEnd >= start) historicalDays = daysBetween(start, histEnd);
         prayStart = started;
       }
@@ -1953,13 +1956,14 @@
       document.getElementById("statHistorical").textContent = String(c.historical);
       document.getElementById("statAssumed").textContent = String(c.assumed);
       document.getElementById("statAssumedDays").textContent = String(c.assumedDays);
+      document.getElementById("rowActiveDays").hidden = !c.hasStartedPraying; // without that month every day counts, not only the tracked ones
       document.getElementById("statActiveDays").textContent = String(c.activeDays);
       document.getElementById("statGreen").textContent = String(c.green);
       document.getElementById("statOrange").textContent = String(c.orange);
       document.getElementById("statRed").textContent = String(c.red);
       const trackHint = document.getElementById("trackingStartHint");
       if (c.hasStartedPraying && c.trackingStartedAt) {
-        trackHint.textContent = tr("Tracking started: {0}. Assumed covered {1} days ({2} rakats). Live window: {3} days.",
+        trackHint.textContent = tr("Tracking started: {0}. Assumed covered {1} day(s) ({2} rakats). Live window: {3} day(s).",
           longDate(c.trackingStartedAt), c.assumedDays, c.assumed, c.activeDays);
       } else if (c.hasStartedPraying) {
         trackHint.textContent = tr("Not yet calculated — preview credits started-praying days through today as assumed covered. Press Save & calculate to lock tracking start.");
@@ -2020,7 +2024,7 @@
       const sum = pendingQadaRakats(pending);
       const daysEq = (sum / RAKATS_PER_DAY_LEDGER).toLocaleString(LANG === "tr" ? "tr-TR" : "en-GB", { maximumFractionDigits: 2 });
       document.getElementById("qadaSummary").innerHTML =
-        tr("Pending: <strong>{0} rakats</strong> (~{1} days). Register adds to made-up (orange) and pays oldest red debt first.", sum, daysEq);
+        tr("Pending: <strong>{0} rakats</strong> (~{1} day(s)). Register adds to made-up (orange) and pays oldest red debt first.", sum, daysEq);
       document.getElementById("statQadaRegistered").textContent = String(L.qadaRegistered|0);
     }
     ["bday", "puberty", "pubertyAge", "startedPraying"].forEach(id =>
@@ -2734,7 +2738,7 @@
     function openVeliSheet(step) {
       document.getElementById("veliSheetTotal").textContent = String(loadVeli().total | 0);
       // Only mention the account when signed in.
-      document.getElementById("veliResetCloudNote").hidden = document.getElementById("signOutBtn").hidden;
+      document.getElementById("veliResetCloudNote").hidden = document.getElementById("signOutBtn").hidden && !signInKept();
       showVeliStep(step || "veliStepInfo");
       if (!veliSheet.open) veliSheet.showModal();
     }
@@ -2877,6 +2881,14 @@
     }
 
     // ---- Cloud sync: load local UMD after first paint (zero block on refresh) ----
+    /** A sign-in is kept on this device, even if the account can't be reached right now. */
+    function signInKept() {
+      return Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k));
+    }
+    if (signInKept()) {
+      document.getElementById("authHint").textContent = tr("Connecting to your account…");
+      document.getElementById("signInGoogleBtn").hidden = true;
+    }
     deferAfterPaint(function loadSupabaseAfterPaint() {
       if (window.__todoCloudBooted) return;
       window.__todoCloudBooted = true;
@@ -2892,6 +2904,10 @@
       };
       s.onerror = function () {
         console.warn("Could not load supabase.min.js — staying local-only");
+        if (signInKept()) {
+          document.getElementById("authHint").textContent = tr("No connection. Your data is on this device and will sync when you are back online.");
+          return;
+        }
         if (document.getElementById("authStatus")) {
           document.getElementById("authStatus").textContent = tr("Cloud library unavailable — data stays on this device.");
           document.getElementById("authStatus").classList.add("err");
@@ -3116,6 +3132,34 @@
         return JSON.stringify(out);
       }
 
+      let addingRecords = false;
+      /** Records made signed out join the account: qada registered here is added; dates only if the account has none. */
+      function addLedger(L, mine, cloudArchive) {
+        const M = mine.ledger, q = M.qadaRegistered | 0;
+        if (q && q !== (L.qadaRegistered | 0)) { // the same total on both is the same qada entered twice
+          L.qadaRegistered = (L.qadaRegistered | 0) + q;
+          L.makeup = (L.makeup | 0) + q;
+        }
+        if (!Object.values(L.qadaPending || {}).some(Boolean) && M.qadaPending) L.qadaPending = M.qadaPending;
+        if (L.bday || L.puberty || !(M.bday || M.puberty)) return;
+        for (const f of ["bday", "pubertyAge", "puberty", "startedPraying", "trackingStartedAt", "coveredUntil"]) {
+          if (M[f] == null) delete L[f]; else L[f] = M[f];
+        }
+        if (!M.trackingStartedAt) return;
+        // The account's ticks up to that day are credited as prayed too, so they must not pay again.
+        let onTime = M.coveredOnTime | 0, late = M.coveredMakeup | 0;
+        const here = new Set(mine.archive.map(x => x && archiveSemanticKey(x.date || "", x.prayer)));
+        let rows = [];
+        try { rows = typeof cloudArchive === "string" ? JSON.parse(cloudArchive) : cloudArchive; } catch (_) {}
+        for (const x of Array.isArray(rows) ? rows : []) {
+          if (!x || !SALAH_RAKATS[x.prayer] || !x.date || x.date > M.trackingStartedAt || here.has(archiveSemanticKey(x.date, x.prayer))) continue;
+          if (x.status === "on-time") onTime += SALAH_RAKATS[x.prayer];
+          if (x.status === "late") late += SALAH_RAKATS[x.prayer];
+        }
+        L.coveredOnTime = Math.min(onTime, L.onTime | 0);
+        L.coveredMakeup = Math.min(late, L.makeup | 0);
+      }
+
       /** Take back what this device added for a prayer the account already counts from another device. */
       function dropTwiceCounted(localRaw, cloudVeliRaw) {
         const unsaved = parseDoneMapJson(localStorage.getItem(UNSAVED_TICKS_KEY));
@@ -3167,8 +3211,15 @@
           // Fresh start: the newer reset wins. If another device reset, drop this
           // device's pre-reset progress and take the cloud's; if this device reset,
           // ignore the cloud's stale progress.
-          const localReset = localStorage.getItem(RESET_KEY) || "";
           const cloudReset = typeof data.keys[RESET_KEY] === "string" ? data.keys[RESET_KEY] : "";
+          // Records made signed out, being added to an account: neither side's fresh start wipes the other.
+          const mine = addingRecords ? { ledger: parseDoneMapJson(localStorage.getItem("todo-app-ledger-v1")), archive: loadArchive() } : null;
+          if (mine) {
+            for (const [k, v] of [[RESET_KEY, cloudReset], [ARCHIVE_CLEARED_KEY, data.keys[ARCHIVE_CLEARED_KEY]]]) {
+              if (typeof v === "string" && v) _setItem(k, v); else _removeItem(k);
+            }
+          }
+          const localReset = localStorage.getItem(RESET_KEY) || "";
           const adoptCloudReset = cloudReset > localReset;
           if (adoptCloudReset) {
             RESET_CLEARS.forEach(k => _removeItem(k));
@@ -3308,6 +3359,7 @@
                 if (("salah-ontime:" + key) in awarded || ("salah-makeup:" + key) in awarded) continue;
                 L[t.f] = (L[t.f] | 0) + (t.r | 0);
               }
+              if (mine) addLedger(L, mine, data.keys["todo-app-archive-v1"]);
               localStorage.setItem(k, JSON.stringify(L));
               continue;
             }
@@ -3467,7 +3519,7 @@
             unsaved = true; // tried again when the connection or the app comes back
             console.warn("Cloud save failed:", e);
             setStatus(noConnection(e) ? tr(OFFLINE_TEXT)
-              : tr("Could not save to your account: {0}. It will be tried again.", e.message || e), noConnection(e) ? "" : "err");
+              : tr("Could not save to your account. It will be tried again."), noConnection(e) ? "" : "err");
           });
         }, 800);
       }
@@ -3584,6 +3636,7 @@
           let row = await fetchCloudRow(user.id);
           if (!currentUser || currentUser.id !== user.id) return; // signed out meanwhile
           owner = localStorage.getItem(OWNER_KEY); // another window may have settled it
+          addingRecords = false;
           // Records made here without signing in may be someone else's: ask before mixing them in.
           if (!owner && hasOwnRecords()) {
             // A hidden tab can't show the question; it is asked when the tab is opened.
@@ -3596,6 +3649,7 @@
               return;
             }
             row = await fetchCloudRow(user.id); // another device may have saved while the question was open
+            addingRecords = !localStorage.getItem(OWNER_KEY);
             if (!currentUser || currentUser.id !== user.id) return;
           }
           if (!row || !cloudHasData(row.data)) {
@@ -3617,6 +3671,7 @@
             lastCloudData = row.data;
             if (owner !== user.id) _removeItem("todo-app-first-use-v1"); // the account was in use before: its salah count as usual
             const applied = !!applyCloudBlob(row.data, ownLostSave(row.data) || storedBase(user.id) || lastSyncedKeys);
+            addingRecords = false;
             rememberSynced(user.id, row.data.keys);
             // Status only after fetch finishes — never claim "loaded" early or when nothing changed
             if (applied) setStatus(tr("Loaded data from your account"), "ok");
@@ -3628,7 +3683,7 @@
           if (noConnection(e)) setStatus(tr(OFFLINE_TEXT));
           else setStatus(/timed out|zaman aşımı/i.test(msg)
             ? tr("Cloud sync timed out — using this device’s data")
-            : tr("Cloud sync error: {0}", msg), "err");
+            : tr("Your account could not be loaded. Your data is on this device; it will be tried again."), "err");
         } finally {
           // syncReady first so inject→save schedules a real cloud push (empty cloud [] must not stick)
           // If the first look at the account failed, nothing is saved until it succeeds (tried again
@@ -3686,10 +3741,16 @@
           hintEl.textContent = tr("Signed in — changes sync to your account. Signing out saves your data to your account and removes it from this device.");
           signInBtn.hidden = true;
           signOutBtn.hidden = false;
+        } else if (signInKept()) {
+          // Opened without a connection after the hourly sign-in renewal was due: still signed in.
+          emailEl.hidden = true;
+          hintEl.textContent = tr(OFFLINE_TEXT);
+          signInBtn.hidden = true;
+          signOutBtn.hidden = true;
         } else {
           emailEl.hidden = true;
           emailEl.textContent = "";
-          hintEl.textContent = tr("Without login, data stays on this device. Sign in to sync it to your account across devices.");
+          hintEl.textContent = tr("Without login, data stays on this device, and the browser may clear it if you don’t open the app for a while. Sign in to keep it and see it on all your devices.");
           signInBtn.hidden = false;
           signOutBtn.hidden = true;
         }
@@ -3724,13 +3785,17 @@
         } catch (e) {
           console.warn("Final save failed:", e);
           if (!confirm(tr("Your latest changes could not be saved to your account. Sign out anyway? They will be removed from this device."))) {
-            setStatus(tr("Still signed in — changes not saved yet: {0}", noConnection(e) ? tr("no connection") : e.message || e), "err");
+            setStatus(tr("Still signed in — changes not saved yet: {0}", noConnection(e) ? tr("no connection") : tr("account error")), "err");
             return;
           }
         }
         const saved = syncReady; // read first: signOut() already runs onSignedOut
         const { error } = await supabase.auth.signOut({ scope: "local" }); // this device only
-        if (error) { setStatus(error.message || tr("Sign out failed"), "err"); return; }
+        if (error) {
+          console.warn("Sign out failed:", error);
+          setStatus(noConnection(error) ? tr("No connection. Try again when you are online.") : tr("Sign out failed"), "err");
+          return;
+        }
         onSignedOut();
         if (!saved) { // never reached the account: this device holds the only copy
           setStatus(tr("Signed out. Your account could not be reached, so the records stay on this device."), "ok");
@@ -3767,7 +3832,9 @@
 
       // A save that failed without a connection is tried again when it returns.
       window.addEventListener("online", () => {
-        if (currentUser && !syncReady) scheduleCloudPull(currentUser);
+        if (!currentUser && signInKept()) {
+          supabase.auth.getSession().then(({ data }) => { if (data && data.session && data.session.user) scheduleCloudPull(data.session.user); }).catch(() => {});
+        } else if (currentUser && !syncReady) scheduleCloudPull(currentUser);
         else scheduleCloudSave();
       });
 
