@@ -2064,8 +2064,10 @@
       L.puberty = document.getElementById("puberty").value;
       // The welcome form asks for the year only and takes the birthday in that year: a corrected birthday
       // moves the day, never the year.
-      if (oldBday && L.bday && L.bday !== oldBday && L.puberty && L.puberty === oldPuberty && L.puberty.slice(4) === oldBday.slice(4)) {
+      if (oldBday && L.bday && L.bday !== oldBday && L.puberty && L.puberty === oldPuberty &&
+          L.puberty === birthdayInYear(oldBday, Number(L.puberty.slice(0, 4)))) {
         L.puberty = birthdayInYear(L.bday, Number(L.puberty.slice(0, 4)));
+        if (L.puberty > todayISO()) L.puberty = todayISO();
       }
       const ageRaw = Number(document.getElementById("pubertyAge").value);
       L.pubertyAge = (Number.isFinite(ageRaw) && ageRaw > 0) ? ageRaw : 15;
@@ -2362,7 +2364,7 @@
       Object.keys(awarded).forEach(key => {
         const parsed = parseVeliAwardKey(key);
         if (!parsed) return;
-        if (parsed.type === "salah-unpaid" || parsed.type === "salah-makeup") return;
+        if (parsed.type === "salah-unpaid") return;
         if (clearedDay && parsed.date <= clearedDay) return;
         const sk = archiveSemanticKey(parsed.date, parsed.prayer);
         if (seen.has(sk)) return;
