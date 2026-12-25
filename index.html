@@ -208,7 +208,7 @@
     <div class="sheet-step" id="veliStepInfo">
       <h2 id="veliStepInfoTitle">mevazin points: <span id="veliSheetTotal">0</span></h2>
       <p class="status" style="text-align:left">Points: a salah on time +2. A missed salah −1, then +1 if you make it up the same day (Isha and Witr: by the end of the next day), or −9 more if you don’t. Brushing on time +1, missed −1.</p>
-      <p class="status" style="text-align:left">Start fresh to begin logging again as if you just signed in. Your mevazin points, archive and salah ledger go back to zero; your todos and prayer settings stay.</p>
+      <p class="status" style="text-align:left">Start fresh to begin logging again as if you just signed in. Your mevazin points, archive and salah ledger go back to zero; your todos and prayer settings stay. Unticked salah and brushing whose time has passed leave the list.</p>
       <div class="sheet-actions">
         <button type="button" class="ghost" id="veliCloseBtn">Close</button>
         <button type="button" class="secondary" id="veliResetBtn">Reset &amp; start fresh</button>
@@ -498,7 +498,7 @@
       "Without login, data stays on this device. With login, it syncs to your account. Prayer times still come from Aladhan.": "Giriş yapmazsan veriler bu cihazda kalır; giriş yaparsan hesabınla eşitlenir. Namaz vakitleri Aladhan servisinden gelir.",
       "Privacy": "Gizlilik",
       "mevazin points:": "mevazin puanı:",
-      "Start fresh to begin logging again as if you just signed in. Your mevazin points, archive and salah ledger go back to zero; your todos and prayer settings stay.": "Yeniden başlarsan kayıt, ilk kez giriş yapmışsın gibi baştan başlar. mevazin puanın, arşivin ve namaz defterin sıfırlanır; yapılacaklar ve namaz ayarların kalır.",
+      "Start fresh to begin logging again as if you just signed in. Your mevazin points, archive and salah ledger go back to zero; your todos and prayer settings stay. Unticked salah and brushing whose time has passed leave the list.": "Yeniden başlarsan kayıt, ilk kez giriş yapmışsın gibi baştan başlar. mevazin puanın, arşivin ve namaz defterin sıfırlanır; yapılacaklar ve namaz ayarların kalır. Vakti geçmiş, işaretlenmemiş namaz ve diş fırçalama listeden kalkar.",
       "Close": "Kapat",
       "Reset & start fresh": "Sıfırla ve yeniden başla",
       "Reset everything?": "Her şey sıfırlansın mı?",
@@ -594,6 +594,7 @@
       "No connection. Try again when you are online.": "Bağlantı yok. Bağlantı gelince yeniden dene.",
       "{0} records, by day: on time, late or missed": "{0} kayıt, günlerine göre: vaktinde, geç ya da kaçan",
       "Clear entire archive? Your points and ledger stay.": "Bütün arşiv temizlensin mi? Puanların ve defterin kalır.",
+      "The accountability date must be after the birthday.": "Mükellefiyet günü doğum gününden sonra olmalı.",
       "Enter a valid birthdate.": "Geçerli bir doğum tarihi gir.",
       "Enter the year puberty started (at least 7 years after your birth year, not in the future).": "Buluğa erdiğin yılı gir (doğum yılından en az 7 yıl sonra, gelecekte olmayan bir yıl).",
       "Prayer times ready when online…": "Bağlantı gelince namaz vakitleri yüklenecek…",
@@ -1006,6 +1007,11 @@
           const day = dayLabel(item.date);
           sub.textContent = (day ? day + " · " : "") + tr(item.habitId === "brush-pm" ? "Due Isha {0}" : "Due morning {0}", item.time) + (day ? "" : endTime);
           span.appendChild(sub);
+        } else if (String(item.id || "").startsWith("yol-") && dayLabel(item.id.slice(4, 14))) {
+          const sub = document.createElement("span");
+          sub.className = "sub";
+          sub.textContent = "Yol · " + dayLabel(item.id.slice(4, 14)); // its text may say "today"
+          span.appendChild(sub);
         }
         const del = document.createElement("button");
         del.type = "button";
@@ -1156,7 +1162,13 @@
       tintPhase();
       if (name === "tabata") fillFocus();
       if (name === "prayers") syncPrayerUI();
-      if (name === "ledger") { delete document.getElementById("panel-ledger").dataset.editing; syncLedgerUI(); }
+      if (name === "ledger") {
+        // What was typed but not saved yet stays; the figures are still brought up to date.
+        const fields = document.getElementById("panel-ledger").dataset.editing
+          ? ["bday", "puberty", "pubertyAge", "startedPraying"].map(id => document.getElementById(id)).map(el => [el, el.value]) : [];
+        syncLedgerUI();
+        fields.forEach(([el, v]) => { el.value = v; });
+      }
       if (name === "archive") renderArchive();
       if (name === "yol") {
         const f = document.getElementById("yolFrame");
@@ -1587,7 +1599,7 @@
       const url = "https://api.aladhan.com/v1/timings?latitude=" + Number(s.lat).toFixed(2) +
         "&longitude=" + Number(s.lon).toFixed(2) + "&method=" + method;
       try {
-        const res = await fetch(url);
+        const res = await fetch(url, window.AbortSignal && AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : undefined);
         const data = await res.json();
         if (!data || data.code !== 200) throw new Error("API error");
         const times = pickTimes(data.data.timings || {});
@@ -2056,7 +2068,6 @@
       el.textContent = text;
     }
     document.getElementById("saveLedgerBtn").onclick = () => {
-      delete document.getElementById("panel-ledger").dataset.editing;
       ledgerMsg("");
       const L = loadLedger();
       const oldBday = L.bday, oldPuberty = L.puberty;
@@ -2080,10 +2091,16 @@
         ledgerMsg(tr("Enter birthday or an accountability start date."));
         return;
       }
+      if (L.bday && L.bday > todayISO()) { ledgerMsg(tr("Enter a valid birthdate.")); return; }
+      if (L.bday && L.puberty && L.puberty <= L.bday) {
+        ledgerMsg(tr("The accountability date must be after the birthday."));
+        return;
+      }
       // Saving only updates the dates; historical debt is derived from them.
       // Counters and the tracking start are kept, so editing a birthday never
       // erases history. The first save starts live tracking from today.
       if (!L.trackingStartedAt) startTracking(L);
+      delete document.getElementById("panel-ledger").dataset.editing; // a refused save keeps what was typed
       saveLedger(L);
       syncLedgerUI();
     };
@@ -2642,6 +2659,15 @@
         }
       }
 
+      // Before Fajr, last night's brushing can still be done, even if the app was closed when Isha came in.
+      if (prayerTimes && mins < toMins(prayerTimes.Fajr) && toMins(prayerTimes.Isha) > toMins(prayerTimes.Maghrib)) {
+        const y = toDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+        if (!habitExists(items, y, "brush-pm") && !(doneMap[y] || []).includes("brush-pm") && !isAutoCompleted(y, "brush-pm") && !closedBeforeReset("brush-pm", y)) {
+          items.unshift({ text: "Brush teeth (night)", done: false, kind: "habit", habitId: "brush-pm", makeup: false, time: prayerTimes.Isha, date: y });
+          changed = true;
+        }
+      }
+
       // Keep open current-day items aligned with the latest prayer settings so
       // the displayed due time is Isha/Fajr-derived rather than a stale default.
       items = items.map((it) => {
@@ -2752,6 +2778,7 @@
       localStorage.setItem(habitDoneKey, JSON.stringify(habitDone));
       save(items);
       RESET_CLEARS.forEach(k => localStorage.removeItem(k));
+      delete document.getElementById("panel-ledger").dataset.editing;
       localStorage.removeItem(UNSAVED_TICKS_KEY); // or signing in later would count them again
       render();
       syncLedgerUI();
