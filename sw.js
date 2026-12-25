@@ -33,7 +33,7 @@ self.addEventListener("fetch", (event) => {
   const saved = () => caches.match(req).then((hit) => hit || caches.match(req, { ignoreSearch: true }));
   // The app itself is the fallback only for whole pages, never inside a frame or in place of another file.
   const offline = () => saved().then((hit) =>
-    hit || (req.mode === "navigate" && req.destination === "document" ? caches.match("index.html") : Response.error()));
+    hit || (req.mode === "navigate" && req.destination === "document" && /^\/(index\.html)?$/.test(new URL(req.url).pathname) ? caches.match("index.html") : Response.error()));
   if (req.mode !== "navigate") { event.respondWith(online.catch(offline)); return; }
   // A weak signal can hang for a minute: after 4 seconds a page opens from the saved copy, while the
   // new version still arrives in the background for the next time.

@@ -32,4 +32,5 @@ r = await run({ net: after(1), cached: C })(""); t("offline: saved page", r.got 
 r = await run({ net: after(100), cached: C })("yol.html?embed=1&lang=tr", "navigate", "iframe"); t("Yol frame: its own saved page", r.got === "old yol", r);
 r = await run({ net: after(1), cached: { "https://a.test/index.html": "old index" } })("yol.html?embed=1", "navigate", "iframe"); t("offline frame never shows the app inside itself", r.got === "ERROR", r);
 r = await run({ net: after(1), cached: C })("x.js", "no-cors", "script"); t("offline: a missing script is an error, not the app", r.got === "ERROR", r);
+r = await run({ net: after(1), cached: C })("piyasa/"); t("offline: a page never saved is an error, not the app at the wrong address", r.got === "ERROR", r);
 console.log("sw-sim:", bad ? bad + " failed" : "all passed"); process.exit(bad ? 1 : 0);

@@ -123,7 +123,7 @@ console.log("\n=== 1) Todos: add / check / delete + Tabata focus keys ===");
   assert(!items.some((it) => it.prayer === "Dhuhr"), "deleted Dhuhr does not reappear");
 
   assertIncludes(indexHtml, "todoFocusKey", "index.html has todoFocusKey");
-  assertIncludes(indexHtml, "focusSel.value = key", "Tabata jump sets focus by key");
+  assertIncludes(indexHtml, "o.value === key) ? key", "Tabata jump sets focus by key");
   assert(
     /recordDoneId\("todo-app-prayer-done-v1"/.test(indexHtml) &&
       /del\.onclick/.test(indexHtml),

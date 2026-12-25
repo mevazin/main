@@ -101,8 +101,9 @@
     .sub { display: block; font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
     .check {
       width: 22px; height: 22px; border-radius: 999px; border: 2px solid var(--muted);
-      background: transparent; padding: 0; flex-shrink: 0; cursor: pointer;
+      background: transparent; padding: 0; flex-shrink: 0; cursor: pointer; position: relative;
     }
+    .check::before { content: ""; position: absolute; inset: -13px; } /* a thumb-sized target, same look */
     li.done .check { border-color: var(--ok); background: var(--ok); }
     .undo { color: var(--accent) !important; font-weight: 650; }
     .del { color: var(--danger); font-size: 18px; line-height: 1; }
@@ -393,7 +394,7 @@
   <section id="panel-archive" class="panel">
     <div class="prayer-card" style="text-align:left">
       <h2 style="color:var(--text)">Archive</h2>
-      <p class="status" id="archiveHint">Completed salah, grouped by due date.</p>
+      <p class="status" id="archiveHint">Salah and brushing by day: on time, late or missed.</p>
       <div class="legend" style="display:flex;gap:12px;flex-wrap:wrap;font-size:0.8rem;margin:8px 0 12px;color:var(--muted)">
         <span style="color:var(--ok)">● On time</span>
         <span style="color:#fb923c">● Made up / late</span>
@@ -489,7 +490,7 @@
       "Clear taps": "Seçimi temizle",
       "Qada registered (in made-up / orange)": "Kaydedilen kaza (turuncuya dahil)",
       "This is a personal tracker, not a fatwa. Every day is counted: days on which a person is exempt from salah are not subtracted, so the total can be too high. Default puberty age is editable; set the exact accountability date and “started praying since” month if you know them.": "Bu kişisel bir takip aracıdır, fetva değildir. Her gün sayılır: kişinin namazdan muaf olduğu günler düşülmez, bu yüzden toplam fazla çıkabilir. Varsayılan buluğ yaşını değiştirebilirsin; biliyorsan mükellefiyet gününü ve namaza başladığın ayı gir.",
-      "Completed salah, grouped by due date.": "Tamamlanan namazlar, günlerine göre.",
+      "Salah and brushing by day: on time, late or missed.": "Günlerine göre namaz ve diş fırçalama: vaktinde, geç ya da kaçan.",
       "● On time": "● Vaktinde",
       "● Made up / late": "● Kaza / geç",
       "● Missed": "● Kılınmadı",
@@ -591,7 +592,7 @@
       "Remove {0} from the list? It is not counted as prayed.": "Listeden kaldırılsın mı: {0}? Kılınmış sayılmaz.",
       "No connection. Your data is on this device and will sync when you are back online.": "Bağlantı yok. Verilerin bu cihazda; bağlantı gelince eşitlenecek.",
       "No connection. Try again when you are online.": "Bağlantı yok. Bağlantı gelince yeniden dene.",
-      "{0} archived · grouped by due date": "{0} kayıt · günlerine göre",
+      "{0} records, by day: on time, late or missed": "{0} kayıt, günlerine göre: vaktinde, geç ya da kaçan",
       "Clear entire archive? Your points and ledger stay.": "Bütün arşiv temizlensin mi? Puanların ve defterin kalır.",
       "Enter a valid birthdate.": "Geçerli bir doğum tarihi gir.",
       "Enter the year puberty started (at least 7 years after your birth year, not in the future).": "Buluğa erdiğin yılı gir (doğum yılından en az 7 yıl sonra, gelecekte olmayan bir yıl).",
@@ -722,7 +723,7 @@
       const prayer = {};
       const habit = {};
       for (const it of items || []) {
-        if (it.done) continue;
+        if (it.done || it.unseen) continue; // unseen: put in the list afterwards, proves nothing
         if (it.kind === "prayer" && it.prayer && it.date) {
           prayer[it.date] = prayer[it.date] || new Set();
           prayer[it.date].add(it.prayer);
@@ -1034,7 +1035,7 @@
           const key = tickKey;
           showTab("tabata");
           fillFocus();
-          focusSel.value = key;
+          focusSel.value = [...focusSel.options].some(o => o.value === key) ? key : "";
         };
         const spoken = [...span.childNodes].map(n => n.textContent).join(", ");
         check.setAttribute("aria-label", tr(item.done ? "Mark not done: {0}" : "Mark done: {0}", spoken));
@@ -1482,15 +1483,26 @@
         });
         changed = true;
       }
-      // Before Fajr, last night's Isha and Witr are still due, even if the app was closed when Isha came in.
+      // Yesterday's salah whose athan came while the app was closed: if the app was used that day, they can still
+      // be ticked, because the ledger counts them as owed. Nobody saw them open, so they cost no points.
       const now = new Date();
+      const y = toDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+      const doneY = Array.isArray(doneMap[y]) ? doneMap[y] : [];
+      const usedY = doneY.some(id => SALAH_SET.has(id)) || items.some(it => it.kind === "prayer" && it.date === y) ||
+          loadArchive().some(x => x && x.date === y && SALAH_SET.has(x.prayer));
+      const timesY = loadTimesCache(s).days[y] || s.times;
+      if (usedY) for (const name of ["Witr", "Isha", "Maghrib", "Asr", "Dhuhr", "Fajr"]) {
+        if (prayerTodoExists(items, y, name) || doneY.includes(name) || isAutoCompleted(y, name) || closedBeforeReset(name, y)) continue;
+        if (salahWindowEnd(name, y) > now) continue; // still open: added below
+        items.unshift({ text: "Salah · " + name, done: false, kind: "prayer", prayer: name, unseen: true, time: name === "Witr" ? timesY.Isha : timesY[name], date: y });
+        changed = true;
+      }
+      // Before Fajr, last night's Isha and Witr are still due, even if the app was closed when Isha came in.
       const nowMins = now.getHours() * 60 + now.getMinutes();
       const ishaAfterMidnight = toMins(s.times.Isha) < toMins(s.times.Maghrib);
       if (nowMins < toMins(s.times.Fajr) && (!ishaAfterMidnight || nowMins >= toMins(s.times.Isha))) {
-        const y = toDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-        const doneY = new Set(Array.isArray(doneMap[y]) ? doneMap[y] : []);
         for (const name of ["Witr", "Isha"]) {
-          if (prayerTodoExists(items, y, name) || doneY.has(name) || isAutoCompleted(y, name) || closedBeforeReset(name, y)) continue;
+          if (prayerTodoExists(items, y, name) || doneY.includes(name) || isAutoCompleted(y, name) || closedBeforeReset(name, y)) continue;
           items.unshift({ text: "Salah · " + name, done: false, kind: "prayer", prayer: name, time: s.times.Isha, date: y });
           changed = true;
         }
@@ -2042,8 +2054,12 @@
       delete document.getElementById("panel-ledger").dataset.editing;
       ledgerMsg("");
       const L = loadLedger();
+      const oldBday = L.bday, oldPuberty = L.puberty;
       L.bday = document.getElementById("bday").value;
       L.puberty = document.getElementById("puberty").value;
+      // A date worked out from the birthday (the welcome form does that) follows a corrected birthday.
+      if (oldBday && L.bday && L.bday !== oldBday && L.puberty && L.puberty === oldPuberty &&
+          L.puberty === (Number(oldBday.slice(0, 4)) + (L.pubertyAge | 0)) + oldBday.slice(4)) L.puberty = "";
       const ageRaw = Number(document.getElementById("pubertyAge").value);
       L.pubertyAge = (Number.isFinite(ageRaw) && ageRaw > 0) ? ageRaw : 15;
       L.startedPraying = document.getElementById("startedPraying").value || "";
@@ -2181,7 +2197,7 @@
       const V = loadVeli();
       const n = V.total|0;
       const el = document.getElementById("veliTotal");
-      if (el) el.textContent = String(n);
+      if (el) { el.textContent = String(n); document.getElementById("veliBadge").setAttribute("aria-label", tr("mevazin points") + ": " + n); }
       const stat = document.getElementById("statVeli");
       if (stat) stat.textContent = String(n);
     }
@@ -2275,7 +2291,7 @@
       // Miss once the salah's window has closed (Fajr at sunrise, Isha/Witr at next Fajr).
       const now = new Date();
       for (const it of items) {
-        if (it.kind !== "prayer" || it.done || !SALAH_SET.has(it.prayer) || pendingTicks.has(todoFocusKey(it))) continue;
+        if (it.kind !== "prayer" || it.done || it.unseen || !SALAH_SET.has(it.prayer) || pendingTicks.has(todoFocusKey(it))) continue;
         const date = it.date || today;
         if (now >= salahWindowEnd(it.prayer, date)) {
           if (closedBeforeReset(it.prayer, date)) continue;
@@ -2352,7 +2368,7 @@
           if (nextRank <= prevRank) return;
           rows = upsertArchiveRow(rows, Object.assign({}, existing, {
             status,
-            completedAt: existing.completedAt || (status === "on-time" ? parsed.date + "T12:00:00.000Z" : nowISO),
+            completedAt: existing.completedAt || (status === "on-time" ? "" : nowISO),
             rakats: existing.rakats != null ? existing.rakats : (SALAH_RAKATS[parsed.prayer] || 0)
           }));
           changed = true;
@@ -2371,7 +2387,7 @@
           text: label,
           time,
           date: parsed.date,
-          completedAt: status === "on-time" ? parsed.date + "T12:00:00.000Z" : nowISO,
+          completedAt: status === "on-time" ? "" : nowISO, // the real time is not known
           status,
           rakats: SALAH_RAKATS[parsed.prayer] || 0
         });
@@ -2528,7 +2544,7 @@
         }).join("");
         return '<div class="arch-day"><h3>' + escHtml(longDate(d)) + "</h3>" + items + "</div>";
       }).join("");
-      document.getElementById("archiveHint").textContent = tr("{0} archived · grouped by due date", rows.length);
+      document.getElementById("archiveHint").textContent = tr("{0} records, by day: on time, late or missed", rows.length);
     }
 
     document.getElementById("clearArchiveBtn").onclick = () => {
@@ -2957,6 +2973,7 @@
       const ATTEMPT_KEY = "todo-app-last-save-v1";
       const DEVICE_KEYS = ["todo-app-first-use-v1", BASE_KEY, ATTEMPT_KEY, TIMES_CACHE_KEY, UNSAVED_TICKS_KEY, "todo-app-athan-notified"];
 
+      const cameBackWithError = /[?&#]error=/.test(location.search + location.hash); // read before the library tidies the address
       const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         auth: {
           persistSession: true,
@@ -3883,9 +3900,12 @@
       supabase.auth.getSession().then(({ data: { session }, error: sessErr }) => {
         if (sessErr) console.warn(sessErr);
         if (session?.user) scheduleCloudPull(session.user);
-        else updateAuthUI();
+        else {
+          updateAuthUI();
+          if (cameBackWithError) setStatus(tr("Google sign-in failed. Please try again in a moment."), "err");
+        }
         if (window.location.hash && /access_token|refresh_token|error|code=/.test(window.location.hash + window.location.search)) {
-          history.replaceState(null, "", window.location.pathname + window.location.search.replace(/[?&](code|state)=[^&]*/g, "").replace(/^\?$/, ""));
+          history.replaceState(null, "", window.location.pathname + window.location.search.replace(/[?&](code|state|error|error_code|error_description)=[^&]*/g, "").replace(/^\?$/, ""));
         }
       }).catch((e) => { console.warn(e); updateAuthUI(); });
     }
