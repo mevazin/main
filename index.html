@@ -2073,7 +2073,8 @@
       L.trackingStartedAt = L.coveredUntil = todayISO();
       L.coveredMakeup = Math.max(0, L.makeup - ((ledgerCounts(L) || {}).historical | 0));
       L.qadaPending = emptyQadaPending();
-      localStorage.removeItem(UNSAVED_TICKS_KEY); // they belong to the counters just set to 0
+      // Ticks waiting for the account belong to the counters just set to 0. Signed out they stay: an account added later may owe those days.
+      if (localStorage.getItem("todo-app-owner-v1")) localStorage.removeItem(UNSAVED_TICKS_KEY);
       saveLedger(L);
       syncLedgerUI();
     };
@@ -3137,7 +3138,7 @@
 
       let addingRecords = false;
       /** Records made signed out join the account: qada registered here is added; dates only if the account has none. */
-      function addLedger(L, mine, cloudArchive) {
+      function addLedger(L, mine, cloudAwarded) {
         const M = mine.ledger, q = M.qadaRegistered | 0;
         if (q && q !== (L.qadaRegistered | 0)) { // the same total on both is the same qada entered twice
           L.qadaRegistered = (L.qadaRegistered | 0) + q;
@@ -3145,28 +3146,27 @@
         }
         if (!Object.values(L.qadaPending || {}).some(Boolean) && M.qadaPending) L.qadaPending = M.qadaPending;
         if (L.bday || L.puberty || !(M.bday || M.puberty)) return;
-        for (const f of ["bday", "pubertyAge", "puberty", "startedPraying", "trackingStartedAt", "coveredUntil"]) {
+        for (const f of ["bday", "pubertyAge", "puberty", "startedPraying", "trackingStartedAt"]) {
           if (M[f] == null) delete L[f]; else L[f] = M[f];
         }
         if (!M.trackingStartedAt) return;
+        L.coveredUntil = M.trackingStartedAt;
         // Ticks up to that day, here or in the account, are credited as prayed, so they must not pay again:
-        // everything counted, except what the two archives show for the days after it.
-        let cloudRows = [];
-        try { cloudRows = typeof cloudArchive === "string" ? JSON.parse(cloudArchive) : cloudArchive; } catch (_) {}
-        const best = new Map(), rank = (x) => ARCHIVE_STATUS_RANK[x.status] || 0;
-        for (const x of [...mine.archive, ...(Array.isArray(cloudRows) ? cloudRows : [])]) {
-          if (!x || !SALAH_RAKATS[x.prayer] || !(x.date > M.trackingStartedAt)) continue;
-          const key = archiveSemanticKey(x.date, x.prayer);
-          if (!best.has(key) || rank(x) > rank(best.get(key))) best.set(key, x);
-        }
-        let onTimeAfter = 0, lateAfter = 0;
-        for (const x of best.values()) {
-          if (x.status === "on-time") onTimeAfter += SALAH_RAKATS[x.prayer];
-          if (x.status === "late") lateAfter += SALAH_RAKATS[x.prayer];
-        }
-        const spareQada = Math.max(0, (M.coveredMakeup | 0) - Math.max(0, (M.makeup | 0) - q)); // see "Restart tracking"
-        L.coveredOnTime = Math.max(0, (L.onTime | 0) - onTimeAfter);
-        L.coveredMakeup = Math.max(0, (L.makeup | 0) - (L.qadaRegistered | 0) - lateAfter) + spareQada;
+        // everything counted, except what the points record (it outlives a cleared archive) shows for later days.
+        const after = (...records) => {
+          const all = Object.assign({}, ...records), sum = { ontime: 0, makeup: 0 };
+          for (const key of Object.keys(all)) {
+            const m = key.match(/^salah-(ontime|makeup):([^:]+):(.+)$/);
+            if (!m || !(m[2] > M.trackingStartedAt)) continue;
+            if (m[1] === "makeup" && ("salah-ontime:" + m[2] + ":" + m[3]) in all) continue;
+            sum[m[1]] += SALAH_RAKATS[m[3]] | 0;
+          }
+          return sum;
+        };
+        const both = after(cloudAwarded, mine.awarded);
+        const spareQada = Math.max(0, (M.coveredMakeup | 0) - Math.max(0, (M.makeup | 0) - q - after(mine.awarded).makeup)); // see "Restart tracking"
+        L.coveredOnTime = Math.max(0, (L.onTime | 0) - both.ontime);
+        L.coveredMakeup = Math.max(0, (L.makeup | 0) - (L.qadaRegistered | 0) - both.makeup) + spareQada;
       }
 
       /** Take back what this device added for a prayer the account already counts from another device. */
@@ -3224,7 +3224,7 @@
           // Records made signed out, being added to an account: neither side's fresh start wipes the other.
           const adding = addingRecords;
           addingRecords = false; // for this one merge only
-          const mine = adding ? { ledger: parseDoneMapJson(localStorage.getItem("todo-app-ledger-v1")), archive: loadArchive() } : null;
+          const mine = adding ? { ledger: parseDoneMapJson(localStorage.getItem("todo-app-ledger-v1")), awarded: Object.assign({}, loadVeli().awarded) } : null;
           if (mine) {
             for (const [k, v] of [[RESET_KEY, cloudReset], [ARCHIVE_CLEARED_KEY, data.keys[ARCHIVE_CLEARED_KEY]]]) {
               if (typeof v === "string" && v) _setItem(k, v); else _removeItem(k);
@@ -3370,7 +3370,7 @@
                 if (("salah-ontime:" + key) in awarded || ("salah-makeup:" + key) in awarded) continue;
                 L[t.f] = (L[t.f] | 0) + (t.r | 0);
               }
-              if (mine) addLedger(L, mine, data.keys["todo-app-archive-v1"]);
+              if (mine) addLedger(L, mine, awarded);
               localStorage.setItem(k, JSON.stringify(L));
               continue;
             }
@@ -3887,7 +3887,7 @@
         if (window.location.hash && /access_token|refresh_token|error|code=/.test(window.location.hash + window.location.search)) {
           history.replaceState(null, "", window.location.pathname + window.location.search.replace(/[?&](code|state)=[^&]*/g, "").replace(/^\?$/, ""));
         }
-      });
+      }).catch((e) => { console.warn(e); updateAuthUI(); });
     }
   </script>
 
